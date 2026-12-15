@@ -9,7 +9,7 @@ import {
 } from '../lib/sync';
 import { createEntryId, DEFAULT_STATE, Entry, RouletteState } from '../types';
 
-type AdminTab = 'control' | 'participants' | 'history' | 'links';
+type AdminTab = 'control' | 'participants' | 'goods' | 'history' | 'links';
 
 export function AdminPage() {
   const [room] = useState<string>(() => getRoomFromUrl());
@@ -210,7 +210,11 @@ export function AdminPage() {
     },
     participants: {
       title: `Participants (${state.entries.length})`,
-      subtitle: 'Add, remove, bulk paste, or assign winners directly from the participant list.'
+      subtitle: 'Add and manage participant names on the wheel.'
+    },
+    goods: {
+      title: `Goods (${state.entries.length})`,
+      subtitle: 'Set next winner, add participants to the winner queue, or remove entries.'
     },
     history: {
       title: `Spin History (${state.history.length})`,
@@ -264,6 +268,19 @@ export function AdminPage() {
           >
             <span className="nav-label">👥 Participants</span>
             <span className="nav-badge">{state.entries.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'goods' ? 'is-active' : ''}`}
+            onClick={() => selectTab('goods')}
+          >
+            <span className="nav-label">⭐ Goods</span>
+            {(state.riggedWinnerId || state.winnerQueue.length > 0) && (
+              <span className="nav-badge is-accent">
+                {state.winnerQueue.length > 0 ? state.winnerQueue.length : '★'}
+              </span>
+            )}
           </button>
 
           <button
@@ -447,7 +464,7 @@ export function AdminPage() {
                 </p>
                 {state.winnerQueue.length === 0 ? (
                   <p className="empty-inline">
-                    No queued winners yet. Open Participants and click "+ Queue" on any entry.
+                    No queued winners yet. Open Goods and click "+ Queue" on any entry.
                   </p>
                 ) : (
                   <ol className="queue-list queue-list-tall">
@@ -537,6 +554,60 @@ export function AdminPage() {
                       No participants yet. Add names above or bulk paste on the right.
                     </li>
                   ) : (
+                    state.entries.map((entry) => (
+                      <li key={entry.id}>
+                        <span className="entry-name">{entry.name}</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </section>
+
+              <section className="card">
+                <div className="card-header">
+                  <h3>📝 Bulk Paste Names</h3>
+                </div>
+                <p className="muted-text">Enter one participant name per line (up to 200 names).</p>
+                <textarea
+                  rows={10}
+                  placeholder={'Juan Dela Cruz\nMaria Clara\nJose Rizal'}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                />
+                <div className="bulk-actions">
+                  <button type="button" className="btn btn-secondary" onClick={handleBulkAdd}>
+                    Append Lines
+                  </button>
+                  <button type="button" className="btn btn-outline" onClick={handleReplaceBulk}>
+                    Replace All
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {activeTab === 'goods' && (
+            <div className="admin-panel-grid">
+              <section className="card">
+                <div className="card-header">
+                  <h3>⭐ Goods ({state.entries.length})</h3>
+                  {state.riggedWinnerId && (
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => handleSelectWinner(null)}
+                    >
+                      Reset to Random
+                    </button>
+                  )}
+                </div>
+
+                <ul className="entries-list entries-list-tall">
+                  {state.entries.length === 0 ? (
+                    <li className="empty-inline">
+                      No participants yet. Add names in the Participants tab first.
+                    </li>
+                  ) : (
                     state.entries.map((entry) => {
                       const isRigged = state.riggedWinnerId === entry.id;
                       return (
@@ -578,23 +649,44 @@ export function AdminPage() {
 
               <section className="card">
                 <div className="card-header">
-                  <h3>📝 Bulk Paste Names</h3>
+                  <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
+                  {state.winnerQueue.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-link danger"
+                      onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
+                    >
+                      Clear queue
+                    </button>
+                  )}
                 </div>
-                <p className="muted-text">Enter one participant name per line (up to 200 names).</p>
-                <textarea
-                  rows={10}
-                  placeholder={'Juan Dela Cruz\nMaria Clara\nJose Rizal'}
-                  value={bulkText}
-                  onChange={(e) => setBulkText(e.target.value)}
-                />
-                <div className="bulk-actions">
-                  <button type="button" className="btn btn-secondary" onClick={handleBulkAdd}>
-                    Append Lines
-                  </button>
-                  <button type="button" className="btn btn-outline" onClick={handleReplaceBulk}>
-                    Replace All
-                  </button>
-                </div>
+                <p className="muted-text">
+                  Queued winners spin in exact order before any single chosen winner.
+                </p>
+                {state.winnerQueue.length === 0 ? (
+                  <p className="empty-inline">No queued winners yet. Click "+ Queue" on any entry.</p>
+                ) : (
+                  <ol className="queue-list queue-list-tall">
+                    {state.winnerQueue.map((id, index) => {
+                      const entry = state.entries.find((e) => e.id === id);
+                      return (
+                        <li key={`${id}-${index}`}>
+                          <span>
+                            <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-del"
+                            onClick={() => handleRemoveFromQueue(index)}
+                            title="Remove from queue"
+                          >
+                            ✕
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
               </section>
             </div>
           )}
