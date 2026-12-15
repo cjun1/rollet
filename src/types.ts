@@ -17,6 +17,7 @@ export interface RouletteState {
   winnerQueue: string[];
   removeWinnerAfterSpin: boolean;
   resetRigAfterSpin: boolean;
+  raceDurationSec: number;
   spinRequestId: number;
   history: SpinHistoryItem[];
   updatedAt: number;
@@ -36,6 +37,7 @@ export const DEFAULT_STATE: RouletteState = {
   winnerQueue: [],
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
+  raceDurationSec: 10,
   spinRequestId: 0,
   history: [],
   updatedAt: 0

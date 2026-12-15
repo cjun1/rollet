@@ -428,6 +428,53 @@ export function AdminPage() {
                 </div>
 
                 <div className="form-group" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="race-duration">Race Duration (seconds)</label>
+                  <div className="duration-control">
+                    <input
+                      id="race-duration"
+                      type="number"
+                      min={3}
+                      max={60}
+                      step={1}
+                      value={state.raceDurationSec}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val)) {
+                          setState((prev) => ({ ...prev, raceDurationSec: val }));
+                        }
+                      }}
+                      onBlur={() => {
+                        const clamped = Math.max(
+                          3,
+                          Math.min(60, Math.round(state.raceDurationSec || 10))
+                        );
+                        void commitState(
+                          (prev) => ({ ...prev, raceDurationSec: clamped }),
+                          `Race duration set to ${clamped}s`
+                        );
+                      }}
+                    />
+                    <div className="duration-presets">
+                      {[5, 10, 15, 20, 30].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          className={`chip-btn ${state.raceDurationSec === sec ? 'active' : ''}`}
+                          onClick={() =>
+                            void commitState(
+                              (prev) => ({ ...prev, raceDurationSec: sec }),
+                              `Race duration set to ${sec}s`
+                            )
+                          }
+                        >
+                          {sec}s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-group">
                   <label htmlFor="wheel-title">Race Title (shown on Duck Race page)</label>
                   <input
                     id="wheel-title"

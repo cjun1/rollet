@@ -34,6 +34,7 @@ interface DuckRaceTrackProps {
   racing: boolean;
   raceTrigger: number;
   targetIndex: number | null;
+  raceDurationSec: number;
   soundEnabled: boolean;
   onRaceEnd: (winnerIndex: number) => void;
 }
@@ -44,13 +45,13 @@ const BANK_TOP = 64;
 const BANK_BOTTOM = 58;
 const START_X = 96;
 const FINISH_X = CANVAS_W - 104;
-const RACE_DURATION_MS = 8500;
 
 export function DuckRaceTrack({
   entries,
   racing,
   raceTrigger,
   targetIndex,
+  raceDurationSec,
   soundEnabled,
   onRaceEnd
 }: DuckRaceTrackProps) {
@@ -62,6 +63,9 @@ export function DuckRaceTrack({
   const onRaceEndRef = useRef(onRaceEnd);
   const [leaders, setLeaders] = useState<string[]>([]);
   const [racePct, setRacePct] = useState<number>(0);
+  const [timeLeftSec, setTimeLeftSec] = useState<number>(raceDurationSec);
+
+  const safeDurationSec = Math.max(3, Math.min(60, Math.round(raceDurationSec || 10)));
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -395,6 +399,7 @@ export function DuckRaceTrack({
     ducksRef.current = buildIdleDucks(entries);
     setLeaders([]);
     setRacePct(0);
+    setTimeLeftSec(safeDurationSec);
 
     let running = true;
     const renderIdle = (now: number) => {
@@ -410,7 +415,7 @@ export function DuckRaceTrack({
         cancelAnimationFrame(idleAnimRef.current);
       }
     };
-  }, [entries, racing]);
+  }, [entries, racing, safeDurationSec]);
 
   // Run race animation when raceTrigger increments
   useEffect(() => {
@@ -439,13 +444,14 @@ export function DuckRaceTrack({
     ducksRef.current = ducks;
     playStartHorn(soundEnabledRef.current);
 
+    const raceDurationMs = safeDurationSec * 1000;
     const startTime = performance.now();
     let lastHudUpdate = 0;
     let lastQuackTime = startTime + 900;
 
     const step = (now: number) => {
       const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / RACE_DURATION_MS);
+      const t = Math.min(1, elapsed / raceDurationMs);
 
       ducks.forEach((d) => {
         // Base smooth progression
@@ -492,6 +498,7 @@ export function DuckRaceTrack({
           .map((d) => d.entry.name);
         setLeaders(top3);
         setRacePct(Math.round(t * 100));
+        setTimeLeftSec(Math.max(0, (raceDurationMs - elapsed) / 1000));
       }
 
       if (t < 1) {
@@ -533,7 +540,13 @@ export function DuckRaceTrack({
             <span className="hud-ready-count">🦆 {entries.length} ducks lined up</span>
           )}
         </div>
-        {racing && <span className="hud-progress">{racePct}%</span>}
+        {racing ? (
+          <span className="hud-progress">
+            ⏱ {timeLeftSec.toFixed(1)}s · {racePct}%
+          </span>
+        ) : (
+          <span className="hud-progress">⏱ {safeDurationSec}s race</span>
+        )}
       </div>
 
       <div className="race-canvas-frame">

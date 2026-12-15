@@ -17,6 +17,7 @@ const DEFAULT_STATE = {
   winnerQueue: [],
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
+  raceDurationSec: 10,
   spinRequestId: 0,
   history: [],
   updatedAt: 0
@@ -152,6 +153,12 @@ function validateState(body) {
         }))
     : [];
 
+  const rawDuration = Number(body.raceDurationSec);
+  const raceDurationSec =
+    Number.isFinite(rawDuration) && rawDuration >= 3 && rawDuration <= 60
+      ? Math.round(rawDuration)
+      : 10;
+
   return {
     ok: true,
     state: {
@@ -161,6 +168,7 @@ function validateState(body) {
       winnerQueue,
       removeWinnerAfterSpin: body.removeWinnerAfterSpin !== false,
       resetRigAfterSpin: body.resetRigAfterSpin !== false,
+      raceDurationSec,
       spinRequestId: typeof body.spinRequestId === 'number' ? body.spinRequestId : 0,
       history,
       updatedAt: typeof body.updatedAt === 'number' ? body.updatedAt : Date.now()

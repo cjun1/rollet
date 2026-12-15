@@ -320,6 +320,7 @@ export function DuckRacePage() {
           racing={racing}
           raceTrigger={raceTrigger}
           targetIndex={targetIndex}
+          raceDurationSec={state.raceDurationSec}
           soundEnabled={soundEnabled}
           onRaceEnd={handleRaceEnd}
         />

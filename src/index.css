@@ -665,6 +665,7 @@ kbd {
 }
 
 input[type='text'],
+input[type='number'],
 select,
 textarea {
   width: 100%;
@@ -675,6 +676,27 @@ textarea {
   padding: 0.65rem 0.8rem;
   font-size: 0.95rem;
   font-family: inherit;
+}
+
+.duration-control {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.duration-control input[type='number'] {
+  width: 84px;
+  flex-shrink: 0;
+  text-align: center;
+  font-weight: 700;
+}
+
+.duration-presets {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
 }
 
 input:focus,
