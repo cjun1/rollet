@@ -91,7 +91,7 @@ export async function pushState(
 ): Promise<{ storage: SyncStorageKind; synced: boolean }> {
   const stamped: RouletteState = {
     ...state,
-    updatedAt: Date.now()
+    updatedAt: state.updatedAt || Date.now()
   };
 
   writeLocalState(room, stamped);

@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchRemoteState,
   getRoomFromUrl,
@@ -14,6 +14,7 @@ type AdminTab = 'control' | 'participants' | 'goods' | 'history' | 'links';
 export function AdminPage() {
   const [room] = useState<string>(() => getRoomFromUrl());
   const [state, setState] = useState<RouletteState>(() => readLocalState(room));
+  const stateRef = useRef<RouletteState>(state);
   const [activeTab, setActiveTab] = useState<AdminTab>('control');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [singleName, setSingleName] = useState('');
@@ -32,18 +33,19 @@ export function AdminPage() {
     }, 2600);
   }, []);
 
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const commitState = useCallback(
     async (updater: (prev: RouletteState) => RouletteState, message?: string) => {
-      let nextSnapshot: RouletteState | null = null;
-      setState((prev) => {
-        nextSnapshot = {
-          ...updater(prev),
-          updatedAt: Date.now()
-        };
-        return nextSnapshot;
-      });
+      const nextSnapshot: RouletteState = {
+        ...updater(stateRef.current),
+        updatedAt: Date.now()
+      };
+      stateRef.current = nextSnapshot;
+      setState(nextSnapshot);
 
-      if (!nextSnapshot) return;
       const result = await pushState(room, nextSnapshot);
       setStorageKind(result.storage);
       if (message) {

@@ -81,9 +81,9 @@ async function writeState(room, nextState) {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${kv.token}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'text/plain'
         },
-        body: JSON.stringify(JSON.stringify(nextState))
+        body: JSON.stringify(nextState)
       });
       return 'kv';
     } catch {
