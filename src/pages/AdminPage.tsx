@@ -9,16 +9,21 @@ import {
 } from '../lib/sync';
 import { createEntryId, DEFAULT_STATE, Entry, RouletteState } from '../types';
 
+type AdminTab = 'control' | 'participants' | 'history' | 'links';
+
 export function AdminPage() {
   const [room] = useState<string>(() => getRoomFromUrl());
   const [state, setState] = useState<RouletteState>(() => readLocalState(room));
+  const [activeTab, setActiveTab] = useState<AdminTab>('control');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [singleName, setSingleName] = useState('');
   const [bulkText, setBulkText] = useState('');
   const [storageKind, setStorageKind] = useState<SyncStorageKind>('local');
   const [statusMessage, setStatusMessage] = useState<string>('');
-  const [copied, setCopied] = useState(false);
+  const [copiedTarget, setCopiedTarget] = useState<'roulette' | 'admin' | null>(null);
 
   const rouletteUrl = `${window.location.origin}/${room !== 'default' ? `?room=${encodeURIComponent(room)}` : ''}`;
+  const adminUrl = `${window.location.origin}/admin${room !== 'default' ? `?room=${encodeURIComponent(room)}` : ''}`;
 
   const flashStatus = useCallback((msg: string) => {
     setStatusMessage(msg);
@@ -171,14 +176,19 @@ export function AdminPage() {
     );
   };
 
-  const handleCopyRouletteLink = async () => {
+  const handleCopyLink = async (url: string, target: 'roulette' | 'admin') => {
     try {
-      await navigator.clipboard.writeText(rouletteUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(url);
+      setCopiedTarget(target);
+      window.setTimeout(() => setCopiedTarget((prev) => (prev === target ? null : prev)), 2000);
     } catch {
       flashStatus('Copy failed — copy the URL manually');
     }
+  };
+
+  const selectTab = (tab: AdminTab) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
   };
 
   const nextWinnerPreview = (() => {
@@ -193,14 +203,39 @@ export function AdminPage() {
     return null;
   })();
 
+  const tabMeta: Record<AdminTab, { title: string; subtitle: string }> = {
+    control: {
+      title: 'Spin Control',
+      subtitle: 'Choose the next winner, manage the winner queue, and configure wheel rules.'
+    },
+    participants: {
+      title: `Participants (${state.entries.length})`,
+      subtitle: 'Add, remove, bulk paste, or assign winners directly from the participant list.'
+    },
+    history: {
+      title: `Spin History (${state.history.length})`,
+      subtitle: 'Review past spin results and whether each spin was chosen or random.'
+    },
+    links: {
+      title: 'Separate Links',
+      subtitle: 'Share the public roulette link for the screen and keep the admin link private.'
+    }
+  };
+
   return (
-    <div className="admin-page">
-      <header className="admin-header">
-        <div>
+    <div className="admin-shell">
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
+        <div className="sidebar-brand">
           <span className="admin-badge">PRIVATE ADMIN CONTROL</span>
-          <h1>Roulette Admin Panel</h1>
-        </div>
-        <div className="admin-header-actions">
+          <h1>Roulette Admin</h1>
           <span className={`sync-pill sync-${storageKind}`}>
             {storageKind === 'kv'
               ? '● Cloud KV Synced'
@@ -208,327 +243,442 @@ export function AdminPage() {
               ? '● Local Browser Sync'
               : '● Live API Sync'}
           </span>
-          <button type="button" className="btn btn-secondary" onClick={handleCopyRouletteLink}>
-            {copied ? '✓ Copied Roulette Link' : '📋 Copy Roulette Link'}
-          </button>
-          <a
-            href={rouletteUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-outline"
-          >
-            ↗ Open Roulette
-          </a>
         </div>
-      </header>
 
-      {statusMessage && <div className="toast-banner">{statusMessage}</div>}
+        <nav className="sidebar-nav" aria-label="Admin navigation">
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'control' ? 'is-active' : ''}`}
+            onClick={() => selectTab('control')}
+          >
+            <span className="nav-label">🎯 Spin Control</span>
+            {state.winnerQueue.length > 0 && (
+              <span className="nav-badge is-accent">{state.winnerQueue.length}</span>
+            )}
+          </button>
 
-      <div className="admin-grid">
-        {/* Column 1: Winner Selection & Live Control */}
-        <section className="card">
-          <div className="card-header">
-            <h2>🎯 Next Spin Outcome</h2>
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'participants' ? 'is-active' : ''}`}
+            onClick={() => selectTab('participants')}
+          >
+            <span className="nav-label">👥 Participants</span>
+            <span className="nav-badge">{state.entries.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'history' ? 'is-active' : ''}`}
+            onClick={() => selectTab('history')}
+          >
+            <span className="nav-label">🏆 Spin History</span>
+            <span className="nav-badge">{state.history.length}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`sidebar-nav-item ${activeTab === 'links' ? 'is-active' : ''}`}
+            onClick={() => selectTab('links')}
+          >
+            <span className="nav-label">🔗 Separate Links</span>
+          </button>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className={`sidebar-outcome ${nextWinnerPreview ? 'is-chosen' : 'is-random'}`}>
+            <span className="outcome-label">
+              {nextWinnerPreview ? nextWinnerPreview.source : 'Next Spin Mode'}
+            </span>
+            <strong>{nextWinnerPreview ? `★ ${nextWinnerPreview.name}` : '🎲 Fair Random'}</strong>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-accent btn-block"
+            disabled={state.entries.length === 0}
+            onClick={handleRemoteSpin}
+          >
+            ▶ Trigger Remote Spin
+          </button>
+
+          <div className="sidebar-quick-links">
             <button
               type="button"
-              className="btn btn-accent"
-              disabled={state.entries.length === 0}
-              onClick={handleRemoteSpin}
+              className="btn btn-secondary btn-block"
+              onClick={() => void handleCopyLink(rouletteUrl, 'roulette')}
             >
-              ▶ Trigger Remote Spin
+              {copiedTarget === 'roulette' ? '✓ Copied Roulette Link' : '📋 Copy Roulette Link'}
             </button>
-          </div>
-
-          <div className={`outcome-banner ${nextWinnerPreview ? 'is-chosen' : 'is-random'}`}>
-            {nextWinnerPreview ? (
-              <>
-                <span className="outcome-label">{nextWinnerPreview.source}</span>
-                <strong>{nextWinnerPreview.name}</strong>
-              </>
-            ) : (
-              <>
-                <span className="outcome-label">Current Mode</span>
-                <strong>🎲 Fair Random</strong>
-              </>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="winner-select">Choose Next Winner</label>
-            <select
-              id="winner-select"
-              value={state.riggedWinnerId ?? ''}
-              onChange={(e) => handleSelectWinner(e.target.value || null)}
+            <a
+              href={rouletteUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-block"
             >
-              <option value="">🎲 Fair Random (No pre-selected winner)</option>
-              {state.entries.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  ★ {entry.name}
-                </option>
-              ))}
-            </select>
+              ↗ Open Roulette
+            </a>
           </div>
+        </div>
+      </aside>
 
-          <div className="toggles-list">
-            <label className="toggle-row">
-              <input
-                type="checkbox"
-                checked={state.resetRigAfterSpin}
-                onChange={(e) =>
-                  void commitState((prev) => ({ ...prev, resetRigAfterSpin: e.target.checked }))
-                }
-              />
-              <span>Auto-reset to Fair Random after chosen spin</span>
-            </label>
-            <label className="toggle-row">
-              <input
-                type="checkbox"
-                checked={state.removeWinnerAfterSpin}
-                onChange={(e) =>
-                  void commitState((prev) => ({
-                    ...prev,
-                    removeWinnerAfterSpin: e.target.checked
-                  }))
-                }
-              />
-              <span>Remove winner from wheel after spin</span>
-            </label>
-          </div>
-
-          <div className="form-group" style={{ marginTop: '1rem' }}>
-            <label htmlFor="wheel-title">Wheel Title (shown on Roulette page)</label>
-            <input
-              id="wheel-title"
-              type="text"
-              value={state.title}
-              maxLength={80}
-              onChange={(e) => {
-                const val = e.target.value;
-                setState((prev) => ({ ...prev, title: val }));
-              }}
-              onBlur={() =>
-                void commitState(
-                  (prev) => ({ ...prev, title: prev.title.trim() || 'Lucky Spin Roulette' }),
-                  'Title saved'
-                )
-              }
-            />
-          </div>
-
-          {/* Winner Queue */}
-          <div className="sub-section">
-            <div className="sub-header">
-              <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
-              {state.winnerQueue.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
-                >
-                  Clear queue
-                </button>
-              )}
-            </div>
-            <p className="muted-text">
-              Queue multiple winners in exact order (takes priority over single chosen winner).
-            </p>
-            {state.winnerQueue.length === 0 ? (
-              <p className="empty-inline">No queued winners yet. Click "+ Queue" on any entry.</p>
-            ) : (
-              <ol className="queue-list">
-                {state.winnerQueue.map((id, index) => {
-                  const entry = state.entries.find((e) => e.id === id);
-                  return (
-                    <li key={`${id}-${index}`}>
-                      <span>
-                        <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
-                      </span>
-                      <button
-                        type="button"
-                        className="icon-del"
-                        onClick={() => handleRemoveFromQueue(index)}
-                        title="Remove from queue"
-                      >
-                        ✕
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
-        </section>
-
-        {/* Column 2: Manage Entries */}
-        <section className="card">
-          <div className="card-header">
-            <h2>👥 Participants ({state.entries.length})</h2>
-            <div className="inline-actions">
-              <button
-                type="button"
-                className="btn-link"
-                onClick={() =>
-                  void commitState(
-                    (prev) => ({
-                      ...prev,
-                      entries: DEFAULT_STATE.entries,
-                      riggedWinnerId: null,
-                      winnerQueue: []
-                    }),
-                    'Loaded sample entries'
-                  )
-                }
-              >
-                Load sample
-              </button>
-              <button
-                type="button"
-                className="btn-link danger"
-                onClick={() =>
-                  void commitState(
-                    (prev) => ({
-                      ...prev,
-                      entries: [],
-                      riggedWinnerId: null,
-                      winnerQueue: []
-                    }),
-                    'Cleared all entries'
-                  )
-                }
-              >
-                Clear all
-              </button>
-            </div>
-          </div>
-
-          <form className="add-form" onSubmit={handleAddSingle}>
-            <input
-              type="text"
-              placeholder="Add participant name..."
-              value={singleName}
-              maxLength={60}
-              onChange={(e) => setSingleName(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary">
-              + Add
+      <main className="admin-main">
+        <header className="admin-topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-label="Toggle navigation sidebar"
+            >
+              ☰
             </button>
-          </form>
-
-          <ul className="entries-list">
-            {state.entries.length === 0 ? (
-              <li className="empty-inline">No participants yet. Add names above or paste below.</li>
-            ) : (
-              state.entries.map((entry) => {
-                const isRigged = state.riggedWinnerId === entry.id;
-                return (
-                  <li key={entry.id} className={isRigged ? 'is-selected' : ''}>
-                    <span className="entry-name">
-                      {isRigged && <span className="star-tag">★</span>}
-                      {entry.name}
-                    </span>
-                    <div className="entry-actions">
-                      <button
-                        type="button"
-                        className={`chip-btn ${isRigged ? 'active' : ''}`}
-                        onClick={() => handleSelectWinner(isRigged ? null : entry.id)}
-                      >
-                        {isRigged ? '★ Winner' : 'Set Winner'}
-                      </button>
-                      <button
-                        type="button"
-                        className="chip-btn"
-                        onClick={() => handleAddToQueue(entry.id)}
-                      >
-                        + Queue
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-del"
-                        onClick={() => handleDeleteEntry(entry.id)}
-                        title="Delete entry"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-
-          <div className="sub-section">
-            <h3>Bulk Paste Names (one per line)</h3>
-            <textarea
-              rows={4}
-              placeholder={'Juan Dela Cruz\nMaria Clara\nJose Rizal'}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-            />
-            <div className="bulk-actions">
-              <button type="button" className="btn btn-secondary" onClick={handleBulkAdd}>
-                Append Lines
-              </button>
-              <button type="button" className="btn btn-outline" onClick={handleReplaceBulk}>
-                Replace All
-              </button>
+            <div>
+              <h2>{tabMeta[activeTab].title}</h2>
+              <p className="topbar-subtitle">{tabMeta[activeTab].subtitle}</p>
             </div>
           </div>
-        </section>
+        </header>
 
-        {/* Column 3: Spin History & Links */}
-        <section className="card">
-          <div className="card-header">
-            <h2>🏆 Spin History ({state.history.length})</h2>
-            {state.history.length > 0 && (
-              <button
-                type="button"
-                className="btn-link danger"
-                onClick={() =>
-                  void commitState((prev) => ({ ...prev, history: [] }), 'History cleared')
-                }
-              >
-                Clear
-              </button>
-            )}
-          </div>
+        {statusMessage && <div className="toast-banner">{statusMessage}</div>}
 
-          {state.history.length === 0 ? (
-            <p className="empty-inline">No spins recorded yet.</p>
-          ) : (
-            <ul className="history-list">
-              {state.history.map((item) => (
-                <li key={item.id}>
-                  <div>
-                    <strong>{item.name}</strong>
-                    <span className="history-time">
-                      {new Date(item.timestamp).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit'
-                      })}
-                    </span>
-                  </div>
-                  <span className={`mode-tag mode-${item.mode}`}>
-                    {item.mode === 'chosen' ? 'Chosen' : 'Random'}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        <div className="admin-content">
+          {activeTab === 'control' && (
+            <div className="admin-panel-grid">
+              <section className="card">
+                <div className="card-header">
+                  <h3>🎯 Next Spin Outcome</h3>
+                </div>
+
+                <div className={`outcome-banner ${nextWinnerPreview ? 'is-chosen' : 'is-random'}`}>
+                  {nextWinnerPreview ? (
+                    <>
+                      <span className="outcome-label">{nextWinnerPreview.source}</span>
+                      <strong>{nextWinnerPreview.name}</strong>
+                    </>
+                  ) : (
+                    <>
+                      <span className="outcome-label">Current Mode</span>
+                      <strong>🎲 Fair Random</strong>
+                    </>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="winner-select">Choose Next Winner</label>
+                  <select
+                    id="winner-select"
+                    value={state.riggedWinnerId ?? ''}
+                    onChange={(e) => handleSelectWinner(e.target.value || null)}
+                  >
+                    <option value="">🎲 Fair Random (No pre-selected winner)</option>
+                    {state.entries.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        ★ {entry.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="toggles-list">
+                  <label className="toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={state.resetRigAfterSpin}
+                      onChange={(e) =>
+                        void commitState((prev) => ({
+                          ...prev,
+                          resetRigAfterSpin: e.target.checked
+                        }))
+                      }
+                    />
+                    <span>Auto-reset to Fair Random after chosen spin</span>
+                  </label>
+                  <label className="toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={state.removeWinnerAfterSpin}
+                      onChange={(e) =>
+                        void commitState((prev) => ({
+                          ...prev,
+                          removeWinnerAfterSpin: e.target.checked
+                        }))
+                      }
+                    />
+                    <span>Remove winner from wheel after spin</span>
+                  </label>
+                </div>
+
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="wheel-title">Wheel Title (shown on Roulette page)</label>
+                  <input
+                    id="wheel-title"
+                    type="text"
+                    value={state.title}
+                    maxLength={80}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setState((prev) => ({ ...prev, title: val }));
+                    }}
+                    onBlur={() =>
+                      void commitState(
+                        (prev) => ({ ...prev, title: prev.title.trim() || 'Lucky Spin Roulette' }),
+                        'Title saved'
+                      )
+                    }
+                  />
+                </div>
+              </section>
+
+              <section className="card">
+                <div className="card-header">
+                  <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
+                  {state.winnerQueue.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-link danger"
+                      onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
+                    >
+                      Clear queue
+                    </button>
+                  )}
+                </div>
+                <p className="muted-text">
+                  Queue multiple winners in exact order (takes priority over single chosen winner).
+                </p>
+                {state.winnerQueue.length === 0 ? (
+                  <p className="empty-inline">
+                    No queued winners yet. Open Participants and click "+ Queue" on any entry.
+                  </p>
+                ) : (
+                  <ol className="queue-list queue-list-tall">
+                    {state.winnerQueue.map((id, index) => {
+                      const entry = state.entries.find((e) => e.id === id);
+                      return (
+                        <li key={`${id}-${index}`}>
+                          <span>
+                            <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-del"
+                            onClick={() => handleRemoveFromQueue(index)}
+                            title="Remove from queue"
+                          >
+                            ✕
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+            </div>
           )}
 
-          <div className="sub-section">
-            <h3>🔗 Separate Links</h3>
-            <div className="link-box">
-              <span className="link-label">Public Roulette Link (share/project this):</span>
-              <code>{rouletteUrl}</code>
+          {activeTab === 'participants' && (
+            <div className="admin-panel-grid">
+              <section className="card">
+                <div className="card-header">
+                  <h3>👥 Active Entries ({state.entries.length})</h3>
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() =>
+                        void commitState(
+                          (prev) => ({
+                            ...prev,
+                            entries: DEFAULT_STATE.entries,
+                            riggedWinnerId: null,
+                            winnerQueue: []
+                          }),
+                          'Loaded sample entries'
+                        )
+                      }
+                    >
+                      Load sample
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-link danger"
+                      onClick={() =>
+                        void commitState(
+                          (prev) => ({
+                            ...prev,
+                            entries: [],
+                            riggedWinnerId: null,
+                            winnerQueue: []
+                          }),
+                          'Cleared all entries'
+                        )
+                      }
+                    >
+                      Clear all
+                    </button>
+                  </div>
+                </div>
+
+                <form className="add-form" onSubmit={handleAddSingle}>
+                  <input
+                    type="text"
+                    placeholder="Add participant name..."
+                    value={singleName}
+                    maxLength={60}
+                    onChange={(e) => setSingleName(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary btn-nowrap">
+                    + Add
+                  </button>
+                </form>
+
+                <ul className="entries-list entries-list-tall">
+                  {state.entries.length === 0 ? (
+                    <li className="empty-inline">
+                      No participants yet. Add names above or bulk paste on the right.
+                    </li>
+                  ) : (
+                    state.entries.map((entry) => {
+                      const isRigged = state.riggedWinnerId === entry.id;
+                      return (
+                        <li key={entry.id} className={isRigged ? 'is-selected' : ''}>
+                          <span className="entry-name">
+                            {isRigged && <span className="star-tag">★</span>}
+                            {entry.name}
+                          </span>
+                          <div className="entry-actions">
+                            <button
+                              type="button"
+                              className={`chip-btn ${isRigged ? 'active' : ''}`}
+                              onClick={() => handleSelectWinner(isRigged ? null : entry.id)}
+                            >
+                              {isRigged ? '★ Winner' : 'Set Winner'}
+                            </button>
+                            <button
+                              type="button"
+                              className="chip-btn"
+                              onClick={() => handleAddToQueue(entry.id)}
+                            >
+                              + Queue
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-del"
+                              onClick={() => handleDeleteEntry(entry.id)}
+                              title="Delete entry"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              </section>
+
+              <section className="card">
+                <div className="card-header">
+                  <h3>📝 Bulk Paste Names</h3>
+                </div>
+                <p className="muted-text">Enter one participant name per line (up to 200 names).</p>
+                <textarea
+                  rows={10}
+                  placeholder={'Juan Dela Cruz\nMaria Clara\nJose Rizal'}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                />
+                <div className="bulk-actions">
+                  <button type="button" className="btn btn-secondary" onClick={handleBulkAdd}>
+                    Append Lines
+                  </button>
+                  <button type="button" className="btn btn-outline" onClick={handleReplaceBulk}>
+                    Replace All
+                  </button>
+                </div>
+              </section>
             </div>
-            <div className="link-box">
-              <span className="link-label">Private Admin Link (keep for yourself):</span>
-              <code>{`${window.location.origin}/admin${room !== 'default' ? `?room=${encodeURIComponent(room)}` : ''}`}</code>
-            </div>
-          </div>
-        </section>
-      </div>
+          )}
+
+          {activeTab === 'history' && (
+            <section className="card card-single">
+              <div className="card-header">
+                <h3>🏆 Recorded Spins ({state.history.length})</h3>
+                {state.history.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-link danger"
+                    onClick={() =>
+                      void commitState((prev) => ({ ...prev, history: [] }), 'History cleared')
+                    }
+                  >
+                    Clear history
+                  </button>
+                )}
+              </div>
+
+              {state.history.length === 0 ? (
+                <p className="empty-inline">No spins recorded yet.</p>
+              ) : (
+                <ul className="history-list history-list-tall">
+                  {state.history.map((item) => (
+                    <li key={item.id}>
+                      <div>
+                        <strong>{item.name}</strong>
+                        <span className="history-time">
+                          {new Date(item.timestamp).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                          })}
+                        </span>
+                      </div>
+                      <span className={`mode-tag mode-${item.mode}`}>
+                        {item.mode === 'chosen' ? 'Chosen' : 'Random'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'links' && (
+            <section className="card card-single">
+              <div className="card-header">
+                <h3>🔗 Public & Private Links</h3>
+              </div>
+
+              <div className="link-box">
+                <div className="link-box-row">
+                  <span className="link-label">Public Roulette Link (share/project this):</span>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => void handleCopyLink(rouletteUrl, 'roulette')}
+                  >
+                    {copiedTarget === 'roulette' ? '✓ Copied' : 'Copy'}
+                  </button>
+                </div>
+                <code>{rouletteUrl}</code>
+              </div>
+
+              <div className="link-box">
+                <div className="link-box-row">
+                  <span className="link-label">Private Admin Link (keep for yourself):</span>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => void handleCopyLink(adminUrl, 'admin')}
+                  >
+                    {copiedTarget === 'admin' ? '✓ Copied' : 'Copy'}
+                  </button>
+                </div>
+                <code>{adminUrl}</code>
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
