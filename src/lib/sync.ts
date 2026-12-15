@@ -3,7 +3,8 @@ import { DEFAULT_STATE, RouletteState } from '../types';
 export type SyncStorageKind = 'kv' | 'tmp' | 'memory' | 'local';
 
 const CHANNEL_PREFIX = 'rollet-sync-channel:';
-const STORAGE_PREFIX = 'rollet-state-v1:';
+const STORAGE_PREFIX = 'rollet-state-v2:';
+const LEGACY_STORAGE_PREFIX = 'rollet-state-v1:';
 
 export function getRoomFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
@@ -15,13 +16,29 @@ export function getRoomFromUrl(): string {
 export function readLocalState(room: string): RouletteState {
   try {
     const raw = localStorage.getItem(`${STORAGE_PREFIX}${room}`);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<RouletteState>;
-    if (!parsed || !Array.isArray(parsed.entries)) return DEFAULT_STATE;
-    return {
-      ...DEFAULT_STATE,
-      ...parsed
-    };
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<RouletteState>;
+      if (parsed && Array.isArray(parsed.entries)) {
+        return {
+          ...DEFAULT_STATE,
+          ...parsed
+        };
+      }
+    }
+
+    const legacyRaw = localStorage.getItem(`${LEGACY_STORAGE_PREFIX}${room}`);
+    if (legacyRaw) {
+      const parsed = JSON.parse(legacyRaw) as Partial<RouletteState>;
+      if (parsed && Array.isArray(parsed.entries)) {
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          removeWinnerAfterSpin: true
+        };
+      }
+    }
+
+    return DEFAULT_STATE;
   } catch {
     return DEFAULT_STATE;
   }

@@ -34,7 +34,7 @@ export const DEFAULT_STATE: RouletteState = {
   ],
   riggedWinnerId: null,
   winnerQueue: [],
-  removeWinnerAfterSpin: false,
+  removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
   spinRequestId: 0,
   history: [],

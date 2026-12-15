@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const TMP_FILE = path.join('/tmp', 'rollet-state-v1.json');
+const TMP_FILE = path.join('/tmp', 'rollet-state-v2.json');
 
 const DEFAULT_STATE = {
   title: 'Lucky Spin Roulette',
@@ -15,7 +15,7 @@ const DEFAULT_STATE = {
   ],
   riggedWinnerId: null,
   winnerQueue: [],
-  removeWinnerAfterSpin: false,
+  removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
   spinRequestId: 0,
   history: [],
@@ -159,7 +159,7 @@ function validateState(body) {
       entries,
       riggedWinnerId,
       winnerQueue,
-      removeWinnerAfterSpin: Boolean(body.removeWinnerAfterSpin),
+      removeWinnerAfterSpin: body.removeWinnerAfterSpin !== false,
       resetRigAfterSpin: body.resetRigAfterSpin !== false,
       spinRequestId: typeof body.spinRequestId === 'number' ? body.spinRequestId : 0,
       history,
