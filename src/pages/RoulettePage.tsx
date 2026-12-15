@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RouletteWheel } from '../components/RouletteWheel';
-import { playWinFanfare } from '../lib/sound';
+import {
+  playWinFanfare,
+  setMasterVolume,
+  setMusicHypeMode,
+  startBackgroundMusic,
+  stopBackgroundMusic,
+  unlockAudio
+} from '../lib/sound';
 import {
   fetchRemoteState,
   getRoomFromUrl,
@@ -25,6 +32,8 @@ export function RoulettePage() {
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [winnerModal, setWinnerModal] = useState<Entry | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [musicEnabled, setMusicEnabled] = useState(true);
+  const [volume, setVolume] = useState(100);
   const [showConfetti, setShowConfetti] = useState(false);
 
   const stateRef = useRef<RouletteState>(state);
@@ -38,7 +47,39 @@ export function RoulettePage() {
 
   useEffect(() => {
     spinningRef.current = spinning;
+    setMusicHypeMode(spinning);
   }, [spinning]);
+
+  useEffect(() => {
+    setMasterVolume(volume / 100);
+  }, [volume]);
+
+  useEffect(() => {
+    if (musicEnabled) {
+      startBackgroundMusic();
+    } else {
+      stopBackgroundMusic();
+    }
+    return () => {
+      stopBackgroundMusic();
+    };
+  }, [musicEnabled]);
+
+  // Unlock browser audio & kick off loud party music on first user gesture
+  useEffect(() => {
+    const resume = () => {
+      unlockAudio();
+      if (musicEnabled) {
+        startBackgroundMusic();
+      }
+    };
+    window.addEventListener('pointerdown', resume, { once: true });
+    window.addEventListener('keydown', resume, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', resume);
+      window.removeEventListener('keydown', resume);
+    };
+  }, [musicEnabled]);
 
   useEffect(() => {
     document.title = state.title || 'Lucky Spin Roulette';
@@ -235,11 +276,37 @@ export function RoulettePage() {
         <div className="roulette-toolbar">
           <button
             type="button"
+            className={`icon-btn ${musicEnabled ? 'is-active' : ''}`}
+            onClick={() => {
+              unlockAudio();
+              setMusicEnabled((m) => !m);
+            }}
+            title={musicEnabled ? 'Stop party music' : 'Play party music'}
+          >
+            {musicEnabled ? '🎵 Music On' : '🎵 Music Off'}
+          </button>
+          <label className="volume-control" title="Master volume">
+            <span>🔊</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={volume}
+              onChange={(e) => {
+                unlockAudio();
+                setVolume(Number(e.target.value));
+              }}
+              aria-label="Master volume"
+            />
+            <span className="volume-pct">{volume}%</span>
+          </label>
+          <button
+            type="button"
             className="icon-btn"
             onClick={() => setSoundEnabled((s) => !s)}
-            title={soundEnabled ? 'Mute sound' : 'Enable sound'}
+            title={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
           >
-            {soundEnabled ? '🔊 Sound On' : '🔇 Muted'}
+            {soundEnabled ? '🔔 SFX On' : '🔕 SFX Off'}
           </button>
           <button type="button" className="icon-btn" onClick={toggleFullscreen} title="Fullscreen">
             ⛶ Fullscreen
