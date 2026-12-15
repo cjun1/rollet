@@ -1,0 +1,49 @@
+export interface Entry {
+  id: string;
+  name: string;
+}
+
+export interface SpinHistoryItem {
+  id: string;
+  name: string;
+  timestamp: number;
+  mode: 'chosen' | 'random';
+}
+
+export interface RouletteState {
+  title: string;
+  entries: Entry[];
+  riggedWinnerId: string | null;
+  winnerQueue: string[];
+  removeWinnerAfterSpin: boolean;
+  resetRigAfterSpin: boolean;
+  spinRequestId: number;
+  history: SpinHistoryItem[];
+  updatedAt: number;
+}
+
+export const DEFAULT_STATE: RouletteState = {
+  title: 'Lucky Spin Roulette',
+  entries: [
+    { id: 'e1', name: 'Alice' },
+    { id: 'e2', name: 'Bob' },
+    { id: 'e3', name: 'Charlie' },
+    { id: 'e4', name: 'Diana' },
+    { id: 'e5', name: 'Ethan' },
+    { id: 'e6', name: 'Fiona' }
+  ],
+  riggedWinnerId: null,
+  winnerQueue: [],
+  removeWinnerAfterSpin: false,
+  resetRigAfterSpin: true,
+  spinRequestId: 0,
+  history: [],
+  updatedAt: 0
+};
+
+export function createEntryId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().slice(0, 12);
+  }
+  return `e_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
