@@ -56,7 +56,7 @@ export function AdminPage() {
   );
 
   useEffect(() => {
-    document.title = 'Admin Control · Roulette';
+    document.title = 'Admin Control · Duck Race';
     let active = true;
 
     void fetchRemoteState(room).then((res) => {
@@ -174,7 +174,7 @@ export function AdminPage() {
     if (state.entries.length === 0) return;
     void commitState(
       (prev) => ({ ...prev, spinRequestId: prev.spinRequestId + 1 }),
-      'Remote spin triggered!'
+      'Remote duck race started!'
     );
   };
 
@@ -207,24 +207,24 @@ export function AdminPage() {
 
   const tabMeta: Record<AdminTab, { title: string; subtitle: string }> = {
     control: {
-      title: 'Spin Control',
-      subtitle: 'Choose the next winner, manage the winner queue, and configure wheel rules.'
+      title: 'Race Control',
+      subtitle: 'Choose the next winner, manage the winner queue, and configure race rules.'
     },
     participants: {
       title: `Participants (${state.entries.length})`,
-      subtitle: 'Add and manage participant names on the wheel.'
+      subtitle: 'Add and manage duck racers in the river.'
     },
     goods: {
       title: `Goods (${state.entries.length})`,
       subtitle: 'Set next winner, add participants to the winner queue, or remove entries.'
     },
     history: {
-      title: `Spin History (${state.history.length})`,
-      subtitle: 'Review past spin results and whether each spin was chosen or random.'
+      title: `Race History (${state.history.length})`,
+      subtitle: 'Review past race winners and whether each race was chosen or random.'
     },
     links: {
       title: 'Separate Links',
-      subtitle: 'Share the public roulette link for the screen and keep the admin link private.'
+      subtitle: 'Share the public duck race link for the screen and keep the admin link private.'
     }
   };
 
@@ -241,7 +241,7 @@ export function AdminPage() {
       <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="sidebar-brand">
           <span className="admin-badge">PRIVATE ADMIN CONTROL</span>
-          <h1>Roulette Admin</h1>
+          <h1>🦆 Duck Race Admin</h1>
           <span className={`sync-pill sync-${storageKind}`}>
             {storageKind === 'kv'
               ? '● Cloud KV Synced'
@@ -257,7 +257,7 @@ export function AdminPage() {
             className={`sidebar-nav-item ${activeTab === 'control' ? 'is-active' : ''}`}
             onClick={() => selectTab('control')}
           >
-            <span className="nav-label">🎯 Spin Control</span>
+            <span className="nav-label">🏁 Race Control</span>
             {state.winnerQueue.length > 0 && (
               <span className="nav-badge is-accent">{state.winnerQueue.length}</span>
             )}
@@ -290,7 +290,7 @@ export function AdminPage() {
             className={`sidebar-nav-item ${activeTab === 'history' ? 'is-active' : ''}`}
             onClick={() => selectTab('history')}
           >
-            <span className="nav-label">🏆 Spin History</span>
+            <span className="nav-label">🏆 Race History</span>
             <span className="nav-badge">{state.history.length}</span>
           </button>
 
@@ -306,7 +306,7 @@ export function AdminPage() {
         <div className="sidebar-footer">
           <div className={`sidebar-outcome ${nextWinnerPreview ? 'is-chosen' : 'is-random'}`}>
             <span className="outcome-label">
-              {nextWinnerPreview ? nextWinnerPreview.source : 'Next Spin Mode'}
+              {nextWinnerPreview ? nextWinnerPreview.source : 'Next Race Mode'}
             </span>
             <strong>{nextWinnerPreview ? `★ ${nextWinnerPreview.name}` : '🎲 Fair Random'}</strong>
           </div>
@@ -317,7 +317,7 @@ export function AdminPage() {
             disabled={state.entries.length === 0}
             onClick={handleRemoteSpin}
           >
-            ▶ Trigger Remote Spin
+            🏁 Trigger Remote Race
           </button>
 
           <div className="sidebar-quick-links">
@@ -326,7 +326,7 @@ export function AdminPage() {
               className="btn btn-secondary btn-block"
               onClick={() => void handleCopyLink(rouletteUrl, 'roulette')}
             >
-              {copiedTarget === 'roulette' ? '✓ Copied Roulette Link' : '📋 Copy Roulette Link'}
+              {copiedTarget === 'roulette' ? '✓ Copied Duck Race Link' : '📋 Copy Duck Race Link'}
             </button>
             <a
               href={rouletteUrl}
@@ -334,7 +334,7 @@ export function AdminPage() {
               rel="noreferrer"
               className="btn btn-outline btn-block"
             >
-              ↗ Open Roulette
+              ↗ Open Duck Race
             </a>
           </div>
         </div>
@@ -365,7 +365,7 @@ export function AdminPage() {
             <div className="admin-panel-grid">
               <section className="card">
                 <div className="card-header">
-                  <h3>🎯 Next Spin Outcome</h3>
+                  <h3>🏁 Next Race Outcome</h3>
                 </div>
 
                 <div className={`outcome-banner ${nextWinnerPreview ? 'is-chosen' : 'is-random'}`}>
@@ -410,7 +410,7 @@ export function AdminPage() {
                         }))
                       }
                     />
-                    <span>Auto-reset to Fair Random after chosen spin</span>
+                    <span>Auto-reset to Fair Random after chosen race</span>
                   </label>
                   <label className="toggle-row">
                     <input
@@ -423,12 +423,12 @@ export function AdminPage() {
                         }))
                       }
                     />
-                    <span>Remove winner from wheel after spin</span>
+                    <span>Remove winner from river after race</span>
                   </label>
                 </div>
 
                 <div className="form-group" style={{ marginTop: '1rem' }}>
-                  <label htmlFor="wheel-title">Wheel Title (shown on Roulette page)</label>
+                  <label htmlFor="wheel-title">Race Title (shown on Duck Race page)</label>
                   <input
                     id="wheel-title"
                     type="text"
@@ -440,7 +440,7 @@ export function AdminPage() {
                     }}
                     onBlur={() =>
                       void commitState(
-                        (prev) => ({ ...prev, title: prev.title.trim() || 'Lucky Spin Roulette' }),
+                        (prev) => ({ ...prev, title: prev.title.trim() || 'Lucky Duck Race' }),
                         'Title saved'
                       )
                     }
@@ -663,7 +663,7 @@ export function AdminPage() {
                   )}
                 </div>
                 <p className="muted-text">
-                  Queued winners spin in exact order before any single chosen winner.
+                  Queued winners finish 1st in exact order before any single chosen winner.
                 </p>
                 {state.winnerQueue.length === 0 ? (
                   <p className="empty-inline">No queued winners yet. Click "+ Queue" on any entry.</p>
@@ -696,7 +696,7 @@ export function AdminPage() {
           {activeTab === 'history' && (
             <section className="card card-single">
               <div className="card-header">
-                <h3>🏆 Recorded Spins ({state.history.length})</h3>
+                <h3>🏆 Recorded Races ({state.history.length})</h3>
                 {state.history.length > 0 && (
                   <button
                     type="button"
@@ -711,7 +711,7 @@ export function AdminPage() {
               </div>
 
               {state.history.length === 0 ? (
-                <p className="empty-inline">No spins recorded yet.</p>
+                <p className="empty-inline">No races recorded yet.</p>
               ) : (
                 <ul className="history-list history-list-tall">
                   {state.history.map((item) => (
@@ -744,7 +744,7 @@ export function AdminPage() {
 
               <div className="link-box">
                 <div className="link-box-row">
-                  <span className="link-label">Public Roulette Link (share/project this):</span>
+                  <span className="link-label">Public Duck Race Link (share/project this):</span>
                   <button
                     type="button"
                     className="btn-link"

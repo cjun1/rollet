@@ -1,10 +1,10 @@
 import { AdminPage } from './pages/AdminPage';
-import { RoulettePage } from './pages/RoulettePage';
+import { DuckRacePage } from './pages/DuckRacePage';
 
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (path === '/admin') {
     return <AdminPage />;
   }
-  return <RoulettePage />;
+  return <DuckRacePage />;
 }

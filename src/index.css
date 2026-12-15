@@ -124,6 +124,97 @@ body,
   width: 100%;
 }
 
+.race-stage-wrapper {
+  width: 100%;
+  max-width: 1140px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.race-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.6rem 1rem;
+}
+
+.hud-leaders {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.hud-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+}
+
+.hud-ready-count {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hud-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.leader-pill {
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid var(--border);
+}
+
+.leader-pill.rank-1 {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+}
+
+.hud-progress {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-canvas-frame {
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+  background: #0284c7;
+}
+
+.race-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 560;
+}
+
+.winner-duck-icon {
+  font-size: 3.4rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
 .wheel-wrapper {
   position: relative;
   width: min(86vw, 540px);

@@ -318,6 +318,68 @@ export function playTick(enabled: boolean): void {
   osc.stop(now + 0.05);
 }
 
+export function playStartHorn(enabled: boolean): void {
+  if (!enabled) return;
+  const graph = ensureAudioGraph();
+  if (!graph) return;
+
+  const { ctx, out } = graph;
+  const now = ctx.currentTime;
+
+  // Punchy stadium airhorn blast
+  [392, 493.88, 587.33, 783.99].forEach((freq) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.linearRampToValueAtTime(freq * 1.03, now + 0.32);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.03);
+    gain.gain.setValueAtTime(0.16, now + 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.45);
+  });
+}
+
+export function playQuack(enabled: boolean): void {
+  if (!enabled) return;
+  const graph = ensureAudioGraph();
+  if (!graph) return;
+
+  const { ctx, out } = graph;
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  osc.type = 'sawtooth';
+  const pitch = 290 + Math.random() * 90;
+  osc.frequency.setValueAtTime(pitch * 1.25, now);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 0.82, now + 0.14);
+
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1450, now);
+  filter.frequency.exponentialRampToValueAtTime(780, now + 0.14);
+  filter.Q.setValueAtTime(3.2, now);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.35, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(out);
+
+  osc.start(now);
+  osc.stop(now + 0.17);
+}
+
 export function playWinFanfare(enabled: boolean): void {
   if (!enabled) return;
   const graph = ensureAudioGraph();

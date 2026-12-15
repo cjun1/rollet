@@ -23,7 +23,7 @@ export interface RouletteState {
 }
 
 export const DEFAULT_STATE: RouletteState = {
-  title: 'Lucky Spin Roulette',
+  title: 'Lucky Duck Race',
   entries: [
     { id: 'e1', name: 'Alice' },
     { id: 'e2', name: 'Bob' },

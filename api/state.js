@@ -4,7 +4,7 @@ import path from 'node:path';
 const TMP_FILE = path.join('/tmp', 'rollet-state-v2.json');
 
 const DEFAULT_STATE = {
-  title: 'Lucky Spin Roulette',
+  title: 'Lucky Duck Race',
   entries: [
     { id: 'e1', name: 'Alice' },
     { id: 'e2', name: 'Bob' },
@@ -117,7 +117,7 @@ function validateState(body) {
 
   const title = typeof body.title === 'string' && body.title.trim()
     ? body.title.trim().slice(0, 80)
-    : 'Lucky Spin Roulette';
+    : 'Lucky Duck Race';
 
   const entries = Array.isArray(body.entries)
     ? body.entries
