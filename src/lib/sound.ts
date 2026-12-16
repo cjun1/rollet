@@ -346,38 +346,161 @@ export function playStartHorn(enabled: boolean): void {
   });
 }
 
-export function playQuack(enabled: boolean): void {
+function scheduleRealisticQuack(
+  ctx: AudioContext,
+  out: AudioNode,
+  startTime: number,
+  options?: { pitchScale?: number; level?: number; duration?: number }
+): void {
+  const pitchScale = options?.pitchScale ?? 0.88 + Math.random() * 0.28;
+  const level = options?.level ?? 0.42;
+  const dur = options?.duration ?? 0.14 + Math.random() * 0.045;
+
+  // Glottal buzz carrier (sawtooth + pulse-like detuned harmonic)
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  osc1.type = 'sawtooth';
+  osc2.type = 'square';
+
+  const baseF0 = 215 * pitchScale;
+  osc1.frequency.setValueAtTime(baseF0 * 1.16, startTime);
+  osc1.frequency.exponentialRampToValueAtTime(baseF0 * 1.04, startTime + dur * 0.35);
+  osc1.frequency.exponentialRampToValueAtTime(baseF0 * 0.78, startTime + dur);
+
+  osc2.frequency.setValueAtTime(baseF0 * 2.31, startTime);
+  osc2.frequency.exponentialRampToValueAtTime(baseF0 * 1.54, startTime + dur);
+
+  // Subtle throat rasp LFO for authentic duck vocal-cord rattle
+  const raspLfo = ctx.createOscillator();
+  const raspDepth = ctx.createGain();
+  raspLfo.type = 'sine';
+  raspLfo.frequency.setValueAtTime(38 + Math.random() * 12, startTime);
+  raspDepth.gain.setValueAtTime(16 * pitchScale, startTime);
+  raspLfo.connect(raspDepth);
+  raspDepth.connect(osc1.frequency);
+
+  const sourceMix = ctx.createGain();
+  sourceMix.gain.setValueAtTime(1.0, startTime);
+  const osc2Gain = ctx.createGain();
+  osc2Gain.gain.setValueAtTime(0.32, startTime);
+
+  osc1.connect(sourceMix);
+  osc2.connect(osc2Gain);
+  osc2Gain.connect(sourceMix);
+
+  // Formant 1 (nasal throat resonance)
+  const f1 = ctx.createBiquadFilter();
+  f1.type = 'bandpass';
+  f1.frequency.setValueAtTime(980 * pitchScale, startTime);
+  f1.frequency.exponentialRampToValueAtTime(620 * pitchScale, startTime + dur);
+  f1.Q.setValueAtTime(4.2, startTime);
+
+  // Formant 2 (bright "kwaaack" nasal bite)
+  const f2 = ctx.createBiquadFilter();
+  f2.type = 'bandpass';
+  f2.frequency.setValueAtTime(2250 * pitchScale, startTime);
+  f2.frequency.exponentialRampToValueAtTime(1320 * pitchScale, startTime + dur);
+  f2.Q.setValueAtTime(5.2, startTime);
+
+  const f1Gain = ctx.createGain();
+  const f2Gain = ctx.createGain();
+  f1Gain.gain.setValueAtTime(1.15, startTime);
+  f2Gain.gain.setValueAtTime(0.9, startTime);
+
+  // Amplitude envelope with crisp nasal attack
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.001, startTime);
+  env.gain.linearRampToValueAtTime(level, startTime + 0.014);
+  env.gain.setValueAtTime(level * 0.92, startTime + dur * 0.55);
+  env.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+
+  sourceMix.connect(f1);
+  sourceMix.connect(f2);
+  f1.connect(f1Gain);
+  f2.connect(f2Gain);
+  f1Gain.connect(env);
+  f2Gain.connect(env);
+  env.connect(out);
+
+  // Crisp initial "k-" bill-snap / breathy burst
+  const breath = ctx.createBufferSource();
+  breath.buffer = getNoiseBuffer(ctx);
+  const breathFilter = ctx.createBiquadFilter();
+  breathFilter.type = 'bandpass';
+  breathFilter.frequency.setValueAtTime(2400 * pitchScale, startTime);
+  breathFilter.Q.setValueAtTime(2.5, startTime);
+  const breathGain = ctx.createGain();
+  breathGain.gain.setValueAtTime(0.001, startTime);
+  breathGain.gain.linearRampToValueAtTime(level * 0.45, startTime + 0.006);
+  breathGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.035);
+
+  breath.connect(breathFilter);
+  breathFilter.connect(breathGain);
+  breathGain.connect(out);
+
+  osc1.start(startTime);
+  osc2.start(startTime);
+  raspLfo.start(startTime);
+  breath.start(startTime, Math.random() * 0.5, 0.045);
+
+  const stopTime = startTime + dur + 0.02;
+  osc1.stop(stopTime);
+  osc2.stop(stopTime);
+  raspLfo.stop(stopTime);
+}
+
+export function playQuack(enabled: boolean, pitchScale?: number): void {
   if (!enabled) return;
   const graph = ensureAudioGraph();
   if (!graph) return;
 
   const { ctx, out } = graph;
   const now = ctx.currentTime;
+  const basePitch = pitchScale ?? 0.86 + Math.random() * 0.3;
 
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
+  // Classic double "quack-quack!"
+  scheduleRealisticQuack(ctx, out, now, {
+    pitchScale: basePitch,
+    level: 0.44,
+    duration: 0.145
+  });
+  scheduleRealisticQuack(ctx, out, now + 0.185, {
+    pitchScale: basePitch * 0.95,
+    level: 0.38,
+    duration: 0.13
+  });
+}
 
-  osc.type = 'sawtooth';
-  const pitch = 290 + Math.random() * 90;
-  osc.frequency.setValueAtTime(pitch * 1.25, now);
-  osc.frequency.exponentialRampToValueAtTime(pitch * 0.82, now + 0.14);
+export function playRaceStartQuackChorus(enabled: boolean, duckCount: number): void {
+  if (!enabled || duckCount <= 0) return;
+  const graph = ensureAudioGraph();
+  if (!graph) return;
 
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(1450, now);
-  filter.frequency.exponentialRampToValueAtTime(780, now + 0.14);
-  filter.Q.setValueAtTime(3.2, now);
+  const { ctx, out } = graph;
+  const now = ctx.currentTime;
 
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(0.35, now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  // Every duck quacks "quack-quack!" at the start (capped at 14 overlapping voices so it stays punchy & clear)
+  const voices = Math.min(duckCount, 14);
+  const perDuckLevel = Math.max(0.2, Math.min(0.42, 1.35 / Math.sqrt(voices)));
 
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(out);
+  for (let i = 0; i < voices; i++) {
+    const startOffset = 0.06 + (i / Math.max(1, voices)) * 0.72 + Math.random() * 0.08;
+    const duckPitch = 0.8 + (i % 5) * 0.09 + Math.random() * 0.08;
 
-  osc.start(now);
-  osc.stop(now + 0.17);
+    // First "quack"
+    scheduleRealisticQuack(ctx, out, now + startOffset, {
+      pitchScale: duckPitch,
+      level: perDuckLevel,
+      duration: 0.14 + Math.random() * 0.03
+    });
+
+    // Second "quack!"
+    scheduleRealisticQuack(ctx, out, now + startOffset + 0.18 + Math.random() * 0.04, {
+      pitchScale: duckPitch * 0.94,
+      level: perDuckLevel * 0.9,
+      duration: 0.125 + Math.random() * 0.03
+    });
+  }
 }
 
 export function playWinFanfare(enabled: boolean): void {
