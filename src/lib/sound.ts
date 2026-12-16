@@ -43,7 +43,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) {
     return noiseBuffer;
   }
-  const length = ctx.sampleRate * 1.5;
+  const length = Math.floor(ctx.sampleRate * 2.5);
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < length; i++) {
@@ -408,23 +408,93 @@ export function playWinFanfare(enabled: boolean): void {
   triggerChordStab(ctx, out, now + 0.34, [523.25, 659.25, 783.99, 1046.5], 0.55);
   triggerChordStab(ctx, out, now + 0.7, [523.25, 659.25, 783.99, 1046.5], 0.95);
 
-  // Crowd cheer / applause swell
-  const cheer = ctx.createBufferSource();
-  cheer.buffer = getNoiseBuffer(ctx);
-  const cheerFilter = ctx.createBiquadFilter();
-  cheerFilter.type = 'bandpass';
-  cheerFilter.frequency.setValueAtTime(1400, now);
-  cheerFilter.Q.setValueAtTime(0.7, now);
+  const noise = getNoiseBuffer(ctx);
 
-  const cheerGain = ctx.createGain();
-  cheerGain.gain.setValueAtTime(0.001, now);
-  cheerGain.gain.linearRampToValueAtTime(0.42, now + 0.2);
-  cheerGain.gain.setValueAtTime(0.38, now + 0.9);
-  cheerGain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+  // Rhythmic crowd hand-clapping (applause burst across ~2 seconds)
+  const clapCount = 36;
+  for (let i = 0; i < clapCount; i++) {
+    const offset = (i / clapCount) * 1.85 + Math.random() * 0.05;
+    const start = now + offset;
+    const clapDur = 0.045 + Math.random() * 0.03;
 
-  cheer.connect(cheerFilter);
-  cheerFilter.connect(cheerGain);
-  cheerGain.connect(out);
-  cheer.start(now);
-  cheer.stop(now + 1.5);
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100 + Math.random() * 1300, start);
+    filter.Q.setValueAtTime(1.4 + Math.random() * 0.8, start);
+
+    const fadeEnv = i > clapCount - 8 ? (clapCount - i) / 8 : 1;
+    const peak = (0.28 + Math.random() * 0.16) * fadeEnv;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + clapDur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+
+    src.start(start, Math.random() * 0.8, clapDur + 0.02);
+  }
+
+  // Crowd cheering roar (layered vocal-formant noise swells across ~2 seconds)
+  [
+    { freq: 820, q: 0.9, peak: 0.48 },
+    { freq: 1850, q: 1.1, peak: 0.38 }
+  ].forEach(({ freq, q, peak }) => {
+    const cheer = ctx.createBufferSource();
+    cheer.buffer = noise;
+    const cheerFilter = ctx.createBiquadFilter();
+    cheerFilter.type = 'bandpass';
+    cheerFilter.frequency.setValueAtTime(freq, now);
+    cheerFilter.frequency.linearRampToValueAtTime(freq * 1.15, now + 0.6);
+    cheerFilter.frequency.linearRampToValueAtTime(freq * 0.95, now + 2.0);
+    cheerFilter.Q.setValueAtTime(q, now);
+
+    const cheerGain = ctx.createGain();
+    cheerGain.gain.setValueAtTime(0.001, now);
+    cheerGain.gain.linearRampToValueAtTime(peak, now + 0.16);
+    cheerGain.gain.setValueAtTime(peak * 0.92, now + 1.45);
+    cheerGain.gain.exponentialRampToValueAtTime(0.001, now + 2.05);
+
+    cheer.connect(cheerFilter);
+    cheerFilter.connect(cheerGain);
+    cheerGain.connect(out);
+    cheer.start(now);
+    cheer.stop(now + 2.1);
+  });
+
+  // Excited crowd "Whoo!" cheer sweeps
+  [
+    { delay: 0.12, f0: 440, f1: 790, dur: 0.42 },
+    { delay: 0.42, f0: 520, f1: 930, dur: 0.46 },
+    { delay: 0.85, f0: 480, f1: 860, dur: 0.44 }
+  ].forEach(({ delay, f0, f1, dur }) => {
+    const start = now + delay;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f0, start);
+    osc.frequency.exponentialRampToValueAtTime(f1, start + dur * 0.7);
+    osc.frequency.exponentialRampToValueAtTime(f1 * 0.88, start + dur);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, start);
+    filter.Q.setValueAtTime(2.0, start);
+
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.24, start + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  });
 }

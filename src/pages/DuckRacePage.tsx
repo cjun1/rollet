@@ -227,6 +227,16 @@ export function DuckRacePage() {
     };
   }, [room, applyIncomingState]);
 
+  // Auto-return to the Duck Race display 2 seconds after winner announcement
+  useEffect(() => {
+    if (!winnerModal) return;
+    const timer = window.setTimeout(() => {
+      setWinnerModal(null);
+      setShowConfetti(false);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [winnerModal]);
+
   // Spacebar shortcut to start race
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
