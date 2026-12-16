@@ -31,15 +31,33 @@ export function DuckRacePage() {
   const [raceTrigger, setRaceTrigger] = useState(0);
   const [targetIndex, setTargetIndex] = useState<number | null>(null);
   const [winnerModal, setWinnerModal] = useState<Entry | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [musicEnabled, setMusicEnabled] = useState(true);
-  const [volume, setVolume] = useState(100);
   const [showConfetti, setShowConfetti] = useState(false);
 
   const stateRef = useRef<RouletteState>(state);
   const racingRef = useRef<boolean>(false);
   const pendingOutcomeRef = useRef<PendingOutcome | null>(null);
   const lastRaceReqRef = useRef<number>(state.spinRequestId);
+
+  const musicEnabled = state.musicEnabled !== false;
+  const soundEnabled = state.soundEnabled !== false;
+  const volume =
+    typeof state.musicVolume === 'number' && Number.isFinite(state.musicVolume)
+      ? Math.max(0, Math.min(100, Math.round(state.musicVolume)))
+      : 100;
+
+  const updateAudioState = useCallback(
+    (patch: Partial<Pick<RouletteState, 'musicEnabled' | 'soundEnabled' | 'musicVolume'>>) => {
+      const nextState: RouletteState = {
+        ...stateRef.current,
+        ...patch,
+        updatedAt: Date.now()
+      };
+      stateRef.current = nextState;
+      setState(nextState);
+      void pushState(room, nextState);
+    },
+    [room]
+  );
 
   useEffect(() => {
     stateRef.current = state;
@@ -69,7 +87,7 @@ export function DuckRacePage() {
   useEffect(() => {
     const resume = () => {
       unlockAudio();
-      if (musicEnabled) {
+      if (stateRef.current.musicEnabled !== false) {
         startBackgroundMusic();
       }
     };
@@ -79,7 +97,7 @@ export function DuckRacePage() {
       window.removeEventListener('pointerdown', resume);
       window.removeEventListener('keydown', resume);
     };
-  }, [musicEnabled]);
+  }, []);
 
   useEffect(() => {
     document.title = state.title || 'Lucky Duck Race';
@@ -137,7 +155,29 @@ export function DuckRacePage() {
 
   const applyIncomingState = useCallback(
     (incoming: RouletteState, isInitialLoad = false) => {
-      if (racingRef.current) return;
+      if (racingRef.current) {
+        // Still apply live audio changes from admin while ducks are racing
+        setState((prev) => {
+          if (incoming.updatedAt < prev.updatedAt && prev.updatedAt !== 0) {
+            return prev;
+          }
+          if (
+            prev.musicEnabled === incoming.musicEnabled &&
+            prev.soundEnabled === incoming.soundEnabled &&
+            prev.musicVolume === incoming.musicVolume
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            musicEnabled: incoming.musicEnabled,
+            soundEnabled: incoming.soundEnabled,
+            musicVolume: incoming.musicVolume,
+            updatedAt: incoming.updatedAt
+          };
+        });
+        return;
+      }
 
       setState((prev) => {
         if (incoming.updatedAt < prev.updatedAt && prev.updatedAt !== 0) {
@@ -174,7 +214,6 @@ export function DuckRacePage() {
     });
 
     const timer = window.setInterval(() => {
-      if (racingRef.current) return;
       void fetchRemoteState(room).then((res) => {
         if (!active || !res) return;
         applyIncomingState(res.state, false);
@@ -214,7 +253,7 @@ export function DuckRacePage() {
       const winner = pending?.winner ?? current.entries[winnerIdx];
       if (!winner) return;
 
-      playWinFanfare(soundEnabled);
+      playWinFanfare(current.soundEnabled !== false);
       setWinnerModal(winner);
       setShowConfetti(true);
 
@@ -256,7 +295,7 @@ export function DuckRacePage() {
       setState(nextState);
       void pushState(room, nextState);
     },
-    [room, soundEnabled]
+    [room]
   );
 
   const toggleFullscreen = () => {
@@ -279,7 +318,7 @@ export function DuckRacePage() {
             className={`icon-btn ${musicEnabled ? 'is-active' : ''}`}
             onClick={() => {
               unlockAudio();
-              setMusicEnabled((m) => !m);
+              updateAudioState({ musicEnabled: !musicEnabled });
             }}
             title={musicEnabled ? 'Stop party music' : 'Play party music'}
           >
@@ -294,7 +333,7 @@ export function DuckRacePage() {
               value={volume}
               onChange={(e) => {
                 unlockAudio();
-                setVolume(Number(e.target.value));
+                updateAudioState({ musicVolume: Number(e.target.value) });
               }}
               aria-label="Master volume"
             />
@@ -303,7 +342,7 @@ export function DuckRacePage() {
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setSoundEnabled((s) => !s)}
+            onClick={() => updateAudioState({ soundEnabled: !soundEnabled })}
             title={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
           >
             {soundEnabled ? '🔔 SFX On' : '🔕 SFX Off'}

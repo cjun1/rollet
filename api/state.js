@@ -18,6 +18,9 @@ const DEFAULT_STATE = {
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
   raceDurationSec: 10,
+  musicEnabled: true,
+  soundEnabled: true,
+  musicVolume: 100,
   spinRequestId: 0,
   history: [],
   updatedAt: 0
@@ -159,6 +162,12 @@ function validateState(body) {
       ? Math.round(rawDuration)
       : 10;
 
+  const rawVolume = Number(body.musicVolume);
+  const musicVolume =
+    Number.isFinite(rawVolume) && rawVolume >= 0 && rawVolume <= 100
+      ? Math.round(rawVolume)
+      : 100;
+
   return {
     ok: true,
     state: {
@@ -169,6 +178,9 @@ function validateState(body) {
       removeWinnerAfterSpin: body.removeWinnerAfterSpin !== false,
       resetRigAfterSpin: body.resetRigAfterSpin !== false,
       raceDurationSec,
+      musicEnabled: body.musicEnabled !== false,
+      soundEnabled: body.soundEnabled !== false,
+      musicVolume,
       spinRequestId: typeof body.spinRequestId === 'number' ? body.spinRequestId : 0,
       history,
       updatedAt: typeof body.updatedAt === 'number' ? body.updatedAt : Date.now()

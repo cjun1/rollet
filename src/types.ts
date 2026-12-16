@@ -18,6 +18,9 @@ export interface RouletteState {
   removeWinnerAfterSpin: boolean;
   resetRigAfterSpin: boolean;
   raceDurationSec: number;
+  musicEnabled: boolean;
+  soundEnabled: boolean;
+  musicVolume: number;
   spinRequestId: number;
   history: SpinHistoryItem[];
   updatedAt: number;
@@ -38,6 +41,9 @@ export const DEFAULT_STATE: RouletteState = {
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
   raceDurationSec: 10,
+  musicEnabled: true,
+  soundEnabled: true,
+  musicVolume: 100,
   spinRequestId: 0,
   history: [],
   updatedAt: 0

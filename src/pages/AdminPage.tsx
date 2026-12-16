@@ -320,6 +320,19 @@ export function AdminPage() {
             🏁 Trigger Remote Race
           </button>
 
+          <button
+            type="button"
+            className={`btn btn-block ${state.musicEnabled !== false ? 'btn-music-on' : 'btn-secondary'}`}
+            onClick={() =>
+              void commitState(
+                (prev) => ({ ...prev, musicEnabled: prev.musicEnabled === false }),
+                state.musicEnabled !== false ? 'Music turned OFF' : 'Music turned ON'
+              )
+            }
+          >
+            {state.musicEnabled !== false ? '🎵 Music: ON (Click to Mute)' : '🔇 Music: OFF (Click to Play)'}
+          </button>
+
           <div className="sidebar-quick-links">
             <button
               type="button"
@@ -497,46 +510,122 @@ export function AdminPage() {
 
               <section className="card">
                 <div className="card-header">
-                  <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
-                  {state.winnerQueue.length > 0 && (
-                    <button
-                      type="button"
-                      className="btn-link danger"
-                      onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
-                    >
-                      Clear queue
-                    </button>
-                  )}
+                  <h3>🎵 Music & Audio Control</h3>
+                  <span className={`audio-status-pill ${state.musicEnabled !== false ? 'is-on' : ''}`}>
+                    {state.musicEnabled !== false ? '● Playing' : '● Muted'}
+                  </span>
                 </div>
                 <p className="muted-text">
-                  Queue multiple winners in exact order (takes priority over single chosen winner).
+                  Control the party music, sound effects, and master volume on the live Duck Race screen.
                 </p>
-                {state.winnerQueue.length === 0 ? (
-                  <p className="empty-inline">
-                    No queued winners yet. Open Goods and click "+ Queue" on any entry.
+
+                <div className="audio-toggle-grid">
+                  <button
+                    type="button"
+                    className={`btn ${state.musicEnabled !== false ? 'btn-music-on' : 'btn-secondary'}`}
+                    onClick={() =>
+                      void commitState(
+                        (prev) => ({ ...prev, musicEnabled: prev.musicEnabled === false }),
+                        state.musicEnabled !== false ? 'Party music muted' : 'Party music enabled'
+                      )
+                    }
+                  >
+                    {state.musicEnabled !== false ? '🎵 Party Music: ON' : '🔇 Party Music: OFF'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`btn ${state.soundEnabled !== false ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() =>
+                      void commitState(
+                        (prev) => ({ ...prev, soundEnabled: prev.soundEnabled === false }),
+                        state.soundEnabled !== false ? 'Sound effects muted' : 'Sound effects enabled'
+                      )
+                    }
+                  >
+                    {state.soundEnabled !== false ? '🔔 SFX (Horn & Quacks): ON' : '🔕 SFX: OFF'}
+                  </button>
+                </div>
+
+                <div className="form-group" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="admin-volume">
+                    Master Volume: <strong>{state.musicVolume ?? 100}%</strong>
+                  </label>
+                  <input
+                    id="admin-volume"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    className="admin-volume-slider"
+                    value={state.musicVolume ?? 100}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      void commitState((prev) => ({ ...prev, musicVolume: val }));
+                    }}
+                  />
+                  <div className="duration-presets" style={{ marginTop: '0.45rem' }}>
+                    {[0, 30, 60, 80, 100].map((vol) => (
+                      <button
+                        key={vol}
+                        type="button"
+                        className={`chip-btn ${(state.musicVolume ?? 100) === vol ? 'active' : ''}`}
+                        onClick={() =>
+                          void commitState(
+                            (prev) => ({ ...prev, musicVolume: vol }),
+                            vol === 0 ? 'Volume muted (0%)' : `Volume set to ${vol}%`
+                          )
+                        }
+                      >
+                        {vol === 0 ? 'Mute' : `${vol}%`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sub-section">
+                  <div className="card-header">
+                    <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
+                    {state.winnerQueue.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-link danger"
+                        onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
+                      >
+                        Clear queue
+                      </button>
+                    )}
+                  </div>
+                  <p className="muted-text">
+                    Queue multiple winners in exact order (takes priority over single chosen winner).
                   </p>
-                ) : (
-                  <ol className="queue-list queue-list-tall">
-                    {state.winnerQueue.map((id, index) => {
-                      const entry = state.entries.find((e) => e.id === id);
-                      return (
-                        <li key={`${id}-${index}`}>
-                          <span>
-                            <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-del"
-                            onClick={() => handleRemoveFromQueue(index)}
-                            title="Remove from queue"
-                          >
-                            ✕
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                  {state.winnerQueue.length === 0 ? (
+                    <p className="empty-inline">
+                      No queued winners yet. Open Goods and click "+ Queue" on any entry.
+                    </p>
+                  ) : (
+                    <ol className="queue-list queue-list-tall">
+                      {state.winnerQueue.map((id, index) => {
+                        const entry = state.entries.find((e) => e.id === id);
+                        return (
+                          <li key={`${id}-${index}`}>
+                            <span>
+                              <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-del"
+                              onClick={() => handleRemoveFromQueue(index)}
+                              title="Remove from queue"
+                            >
+                              ✕
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
               </section>
             </div>
           )}
