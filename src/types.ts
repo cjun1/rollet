@@ -14,6 +14,7 @@ export interface RouletteState {
   title: string;
   entries: Entry[];
   riggedWinnerId: string | null;
+  lastWinnerId: string | null;
   winnerQueue: string[];
   removeWinnerAfterSpin: boolean;
   resetRigAfterSpin: boolean;
@@ -37,6 +38,7 @@ export const DEFAULT_STATE: RouletteState = {
     { id: 'e6', name: 'Fiona' }
   ],
   riggedWinnerId: null,
+  lastWinnerId: null,
   winnerQueue: [],
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,

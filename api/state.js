@@ -14,6 +14,7 @@ const DEFAULT_STATE = {
     { id: 'e6', name: 'Fiona' }
   ],
   riggedWinnerId: null,
+  lastWinnerId: null,
   winnerQueue: [],
   removeWinnerAfterSpin: true,
   resetRigAfterSpin: true,
@@ -140,6 +141,11 @@ function validateState(body) {
       ? body.riggedWinnerId
       : null;
 
+  const lastWinnerId =
+    typeof body.lastWinnerId === 'string' && entryIds.has(body.lastWinnerId)
+      ? body.lastWinnerId
+      : null;
+
   const winnerQueue = Array.isArray(body.winnerQueue)
     ? body.winnerQueue.filter((id) => typeof id === 'string' && entryIds.has(id)).slice(0, 50)
     : [];
@@ -174,6 +180,7 @@ function validateState(body) {
       title,
       entries,
       riggedWinnerId,
+      lastWinnerId,
       winnerQueue,
       removeWinnerAfterSpin: body.removeWinnerAfterSpin !== false,
       resetRigAfterSpin: body.resetRigAfterSpin !== false,

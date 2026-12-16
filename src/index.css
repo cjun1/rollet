@@ -858,6 +858,11 @@ textarea:focus {
   background: rgba(245, 158, 11, 0.14);
 }
 
+.entries-list li.is-last-winner {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+}
+
 .entry-name {
   font-weight: 600;
   font-size: 0.92rem;
@@ -871,11 +876,18 @@ textarea:focus {
   margin-right: 0.35rem;
 }
 
+.last-tag {
+  color: #34d399;
+  margin-right: 0.35rem;
+}
+
 .entry-actions {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .chip-btn {
@@ -893,6 +905,12 @@ textarea:focus {
   background: #f59e0b;
   color: #0f172a;
   border-color: #fbbf24;
+}
+
+.chip-btn.active-last {
+  background: #10b981;
+  color: #052e16;
+  border-color: #34d399;
 }
 
 .icon-del {

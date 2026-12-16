@@ -132,6 +132,7 @@ export function AdminPage() {
         ...prev,
         entries: newEntries,
         riggedWinnerId: null,
+        lastWinnerId: null,
         winnerQueue: []
       }),
       `Replaced list with ${newEntries.length} entries`
@@ -143,6 +144,7 @@ export function AdminPage() {
       ...prev,
       entries: prev.entries.filter((e) => e.id !== id),
       riggedWinnerId: prev.riggedWinnerId === id ? null : prev.riggedWinnerId,
+      lastWinnerId: prev.lastWinnerId === id ? null : prev.lastWinnerId,
       winnerQueue: prev.winnerQueue.filter((qId) => qId !== id)
     }));
   };
@@ -150,8 +152,24 @@ export function AdminPage() {
   const handleSelectWinner = (id: string | null) => {
     const entry = state.entries.find((e) => e.id === id);
     void commitState(
-      (prev) => ({ ...prev, riggedWinnerId: id }),
+      (prev) => ({
+        ...prev,
+        riggedWinnerId: id,
+        lastWinnerId: id && prev.lastWinnerId === id ? null : prev.lastWinnerId
+      }),
       entry ? `Next winner set to: ${entry.name}` : 'Switched to Fair Random mode'
+    );
+  };
+
+  const handleSelectLastWinner = (id: string | null) => {
+    const entry = state.entries.find((e) => e.id === id);
+    void commitState(
+      (prev) => ({
+        ...prev,
+        lastWinnerId: id,
+        riggedWinnerId: id && prev.riggedWinnerId === id ? null : prev.riggedWinnerId
+      }),
+      entry ? `Last duck winner set to: ${entry.name}` : 'Cleared Last Duck Winner'
     );
   };
 
@@ -278,9 +296,9 @@ export function AdminPage() {
             onClick={() => selectTab('goods')}
           >
             <span className="nav-label">⭐ Goods</span>
-            {(state.riggedWinnerId || state.winnerQueue.length > 0) && (
+            {(state.riggedWinnerId || state.lastWinnerId || state.winnerQueue.length > 0) && (
               <span className="nav-badge is-accent">
-                {state.winnerQueue.length > 0 ? state.winnerQueue.length : '★'}
+                {state.winnerQueue.length > 0 ? state.winnerQueue.length : state.riggedWinnerId ? '★' : '🏁'}
               </span>
             )}
           </button>
@@ -645,6 +663,7 @@ export function AdminPage() {
                             ...prev,
                             entries: DEFAULT_STATE.entries,
                             riggedWinnerId: null,
+                            lastWinnerId: null,
                             winnerQueue: []
                           }),
                           'Loaded sample entries'
@@ -662,6 +681,7 @@ export function AdminPage() {
                             ...prev,
                             entries: [],
                             riggedWinnerId: null,
+                            lastWinnerId: null,
                             winnerQueue: []
                           }),
                           'Cleared all entries'
@@ -729,11 +749,16 @@ export function AdminPage() {
               <section className="card">
                 <div className="card-header">
                   <h3>⭐ Goods ({state.entries.length})</h3>
-                  {state.riggedWinnerId && (
+                  {(state.riggedWinnerId || state.lastWinnerId) && (
                     <button
                       type="button"
                       className="btn-link"
-                      onClick={() => handleSelectWinner(null)}
+                      onClick={() =>
+                        void commitState(
+                          (prev) => ({ ...prev, riggedWinnerId: null, lastWinnerId: null }),
+                          'Reset all winner locks to Fair Random'
+                        )
+                      }
                     >
                       Reset to Random
                     </button>
@@ -748,10 +773,17 @@ export function AdminPage() {
                   ) : (
                     state.entries.map((entry) => {
                       const isRigged = state.riggedWinnerId === entry.id;
+                      const isLastWinner = state.lastWinnerId === entry.id;
                       return (
-                        <li key={entry.id} className={isRigged ? 'is-selected' : ''}>
+                        <li
+                          key={entry.id}
+                          className={
+                            isRigged ? 'is-selected' : isLastWinner ? 'is-last-winner' : ''
+                          }
+                        >
                           <span className="entry-name">
                             {isRigged && <span className="star-tag">★</span>}
+                            {isLastWinner && <span className="last-tag">🏁</span>}
                             {entry.name}
                           </span>
                           <div className="entry-actions">
@@ -761,6 +793,15 @@ export function AdminPage() {
                               onClick={() => handleSelectWinner(isRigged ? null : entry.id)}
                             >
                               {isRigged ? '★ Winner' : 'Set Winner'}
+                            </button>
+                            <button
+                              type="button"
+                              className={`chip-btn ${isLastWinner ? 'active-last' : ''}`}
+                              onClick={() =>
+                                handleSelectLastWinner(isLastWinner ? null : entry.id)
+                              }
+                            >
+                              {isLastWinner ? '🏁 Last Winner' : 'Last Winner'}
                             </button>
                             <button
                               type="button"
@@ -787,44 +828,75 @@ export function AdminPage() {
 
               <section className="card">
                 <div className="card-header">
-                  <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
-                  {state.winnerQueue.length > 0 && (
+                  <h3>🏁 Last Duck Winner</h3>
+                  {state.lastWinnerId && (
                     <button
                       type="button"
                       className="btn-link danger"
-                      onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
+                      onClick={() => handleSelectLastWinner(null)}
                     >
-                      Clear queue
+                      Clear
                     </button>
                   )}
                 </div>
                 <p className="muted-text">
-                  Queued winners finish 1st in exact order before any single chosen winner.
+                  Protected from winning early in random races so this duck stays until the very last round.
                 </p>
-                {state.winnerQueue.length === 0 ? (
-                  <p className="empty-inline">No queued winners yet. Click "+ Queue" on any entry.</p>
-                ) : (
-                  <ol className="queue-list queue-list-tall">
-                    {state.winnerQueue.map((id, index) => {
-                      const entry = state.entries.find((e) => e.id === id);
-                      return (
-                        <li key={`${id}-${index}`}>
-                          <span>
-                            <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-del"
-                            onClick={() => handleRemoveFromQueue(index)}
-                            title="Remove from queue"
-                          >
-                            ✕
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                {(() => {
+                  const lastDuck = state.entries.find((e) => e.id === state.lastWinnerId);
+                  return lastDuck ? (
+                    <div className="outcome-banner is-chosen" style={{ borderColor: 'rgba(52, 211, 153, 0.55)', background: 'rgba(16, 185, 129, 0.14)' }}>
+                      <span className="outcome-label">Final Duck Standing</span>
+                      <strong>🏁 {lastDuck.name}</strong>
+                    </div>
+                  ) : (
+                    <p className="empty-inline">
+                      None selected. Click "Last Winner" on any duck in Goods.
+                    </p>
+                  );
+                })()}
+
+                <div className="sub-section">
+                  <div className="card-header">
+                    <h3>📋 Winner Queue ({state.winnerQueue.length})</h3>
+                    {state.winnerQueue.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-link danger"
+                        onClick={() => void commitState((prev) => ({ ...prev, winnerQueue: [] }))}
+                      >
+                        Clear queue
+                      </button>
+                    )}
+                  </div>
+                  <p className="muted-text">
+                    Queued winners finish 1st in exact order before any single chosen winner.
+                  </p>
+                  {state.winnerQueue.length === 0 ? (
+                    <p className="empty-inline">No queued winners yet. Click "+ Queue" on any entry.</p>
+                  ) : (
+                    <ol className="queue-list queue-list-tall">
+                      {state.winnerQueue.map((id, index) => {
+                        const entry = state.entries.find((e) => e.id === id);
+                        return (
+                          <li key={`${id}-${index}`}>
+                            <span>
+                              <strong>#{index + 1}</strong> {entry ? entry.name : '(Removed)'}
+                            </span>
+                            <button
+                              type="button"
+                              className="icon-del"
+                              onClick={() => handleRemoveFromQueue(index)}
+                              title="Remove from queue"
+                            >
+                              ✕
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
               </section>
             </div>
           )}

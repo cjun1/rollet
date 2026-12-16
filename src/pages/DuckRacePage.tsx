@@ -133,10 +133,24 @@ export function DuckRacePage() {
       }
     }
 
-    // 3. Otherwise fair random
+    // 3. Otherwise fair random (protecting lastWinnerId until it is the final duck left)
     if (chosenIndex === -1) {
-      chosenIndex = Math.floor(Math.random() * active.entries.length);
-      mode = 'random';
+      if (active.lastWinnerId) {
+        const otherIndices = active.entries
+          .map((e, idx) => (e.id !== active.lastWinnerId ? idx : -1))
+          .filter((idx) => idx !== -1);
+
+        if (otherIndices.length > 0) {
+          chosenIndex = otherIndices[Math.floor(Math.random() * otherIndices.length)];
+          mode = 'random';
+        } else {
+          chosenIndex = 0;
+          mode = 'chosen';
+        }
+      } else {
+        chosenIndex = Math.floor(Math.random() * active.entries.length);
+        mode = 'random';
+      }
     }
 
     pendingOutcomeRef.current = {
@@ -288,6 +302,10 @@ export function DuckRacePage() {
         entries: nextEntries,
         riggedWinnerId:
           nextRiggedId && nextEntries.some((e) => e.id === nextRiggedId) ? nextRiggedId : null,
+        lastWinnerId:
+          current.lastWinnerId && nextEntries.some((e) => e.id === current.lastWinnerId)
+            ? current.lastWinnerId
+            : null,
         winnerQueue: nextQueue.filter((id) => nextEntries.some((e) => e.id === id)),
         history: [
           {
