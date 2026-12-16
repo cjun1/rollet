@@ -238,7 +238,7 @@ export function AdminPage() {
     },
     history: {
       title: `Race History (${state.history.length})`,
-      subtitle: 'Review past race winners and whether each race was chosen or random.'
+      subtitle: 'Review past race winners and timestamps.'
     },
     links: {
       title: 'Separate Links',
@@ -935,9 +935,6 @@ export function AdminPage() {
                           })}
                         </span>
                       </div>
-                      <span className={`mode-tag mode-${item.mode}`}>
-                        {item.mode === 'chosen' ? 'Chosen' : 'Random'}
-                      </span>
                     </li>
                   ))}
                 </ul>
