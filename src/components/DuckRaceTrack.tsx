@@ -513,22 +513,22 @@ export function DuckRaceTrack({
       const x = START_X + duck.progress * (FINISH_X - START_X) + fightXOffset;
       const baseY = waterTop + padY + duck.yRatio * (waterH - padY * 2);
       const laneDrift = isRacing
-        ? Math.sin(timeSec * 2.2 + duck.driftPhase) * Math.min(8, (waterH / Math.max(4, count)) * 0.18)
+        ? Math.sin(timeSec * 1.4 + duck.driftPhase) * Math.min(6, (waterH / Math.max(4, count)) * 0.14)
         : 0;
       const bob =
-        Math.sin(timeSec * (isRacing ? 8.5 + speedFactor * 2 : 3.2) + duck.bobOffset) *
-        (isRacing ? 3.8 : 2.2);
+        Math.sin(timeSec * (isRacing ? 3.6 : 2.6) + duck.bobOffset) *
+        (isRacing ? 1.5 : 1.8);
       const y = baseY + laneDrift + bob + fightYOffset;
 
-      // Forward pitch when surging + fight lunge/knockback spin
+      // Smooth streamlined glide when swimming fast + fight lunge/knockback spin
       const fightTilt = isAttacker
         ? (activeFight?.move === 'kick' ? -0.22 : 0.24) * fightPulse
         : isVictim
         ? Math.sin(fightProgress * Math.PI * 5) * 0.38 * fightPulse
         : 0;
       const pitchTilt =
-        (isRacing ? Math.min(0.16, speedFactor * 0.07) : 0) +
-        Math.cos(timeSec * (isRacing ? 7.5 : 2.8) + duck.bobOffset) * 0.06 +
+        (isRacing ? Math.min(0.08, speedFactor * 0.035) : 0) +
+        Math.cos(timeSec * (isRacing ? 3.0 : 2.2) + duck.bobOffset) * 0.025 +
         fightTilt;
 
       const isQuacking = nowMs < duck.quackUntil || isAttacker || isVictim;
@@ -588,8 +588,8 @@ export function DuckRaceTrack({
       ctx.ellipse(-1, 14, 24, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Animated kicking webbed feet beneath waterline (big karate kick if attacker is kicking!)
-      const kickCycle = timeSec * (isRacing ? 15 + speedFactor * 5 : 4) + duck.bobOffset;
+      // Animated kicking webbed feet beneath waterline (steady underwater paddling; big kick during fight)
+      const kickCycle = timeSec * (isRacing ? 10.5 : 3.5) + duck.bobOffset;
       const foot1X = -10 + Math.sin(kickCycle) * 7;
       const foot2X = -13 + Math.sin(kickCycle + Math.PI) * 7;
       ctx.fillStyle = 'rgba(249, 115, 22, 0.65)';
@@ -640,10 +640,10 @@ export function DuckRaceTrack({
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
       ctx.stroke();
 
-      // Layered flapping wing
+      // Relaxed tucked wing with gentle gliding motion
       const wingFlap = isRacing
-        ? Math.sin(timeSec * (13 + speedFactor * 4) + duck.bobOffset) * 0.22
-        : Math.sin(timeSec * 2.5 + duck.bobOffset) * 0.04;
+        ? Math.sin(timeSec * 4.5 + duck.bobOffset) * 0.06
+        : Math.sin(timeSec * 2.2 + duck.bobOffset) * 0.03;
       ctx.save();
       ctx.translate(-3, 2);
       ctx.rotate(-0.1 + wingFlap);
@@ -758,7 +758,7 @@ export function DuckRaceTrack({
       ctx.stroke();
 
       // ===== PLUSH SANTA HAT =====
-      const pomBounce = Math.sin(timeSec * (isRacing ? 14 : 4.5) + duck.bobOffset) * (isRacing ? 1.8 : 0.7);
+      const pomBounce = Math.sin(timeSec * (isRacing ? 5.2 : 3.2) + duck.bobOffset) * (isRacing ? 0.9 : 0.6);
       const hatGrad = ctx.createLinearGradient(2, -33, 22, -16);
       hatGrad.addColorStop(0, '#dc2626');
       hatGrad.addColorStop(0.45, '#ef4444');
