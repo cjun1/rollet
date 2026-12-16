@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { playQuack, playRaceStartQuackChorus, playStartHorn } from '../lib/sound';
+import { playDuckFight, playQuack, playRaceStartQuackChorus, playStartHorn } from '../lib/sound';
 import { Entry } from '../types';
 
 interface DuckPalette {
@@ -135,6 +135,33 @@ interface WakeRing {
   alpha: number;
 }
 
+type FightMove = 'peck' | 'kick' | 'brawl';
+
+interface FeatherParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vRot: number;
+  color: string;
+  size: number;
+  life: number;
+  maxLife: number;
+}
+
+interface FightEvent {
+  attackerIdx: number;
+  victimIdx: number;
+  move: FightMove;
+  triggerT: number;
+  triggered: boolean;
+  startMs: number;
+  endMs: number;
+  impactX: number;
+  impactY: number;
+}
+
 interface DuckRaceTrackProps {
   entries: Entry[];
   racing: boolean;
@@ -167,6 +194,8 @@ export function DuckRaceTrack({
   const ducksRef = useRef<DuckSim[]>([]);
   const splashesRef = useRef<SplashParticle[]>([]);
   const wakesRef = useRef<WakeRing[]>([]);
+  const feathersRef = useRef<FeatherParticle[]>([]);
+  const fightRef = useRef<FightEvent | null>(null);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   const onRaceEndRef = useRef(onRaceEnd);
   const [leaders, setLeaders] = useState<string[]>([]);
@@ -443,9 +472,45 @@ export function DuckRaceTrack({
       }
     }
 
+    const activeFight =
+      isRacing &&
+      fightRef.current &&
+      fightRef.current.triggered &&
+      nowMs >= fightRef.current.startMs &&
+      nowMs <= fightRef.current.endMs
+        ? fightRef.current
+        : null;
+    const fightProgress = activeFight
+      ? Math.max(0, Math.min(1, (nowMs - activeFight.startMs) / (activeFight.endMs - activeFight.startMs)))
+      : 0;
+    const fightPulse = activeFight ? Math.sin(fightProgress * Math.PI) : 0;
+
     sortedDucks.forEach((duck) => {
       const speedFactor = isRacing ? Math.min(2.2, Math.max(0.55, duck.speed * 14)) : 0.25;
-      const x = START_X + duck.progress * (FINISH_X - START_X);
+      const isAttacker = activeFight?.attackerIdx === duck.index;
+      const isVictim = activeFight?.victimIdx === duck.index;
+
+      // Swerve attacker toward adjacent victim during fight, and knock victim sideways
+      let fightYOffset = 0;
+      let fightXOffset = 0;
+      if (activeFight && (isAttacker || isVictim)) {
+        const attackerDuck = ducks[activeFight.attackerIdx];
+        const victimDuck = ducks[activeFight.victimIdx];
+        const dirToVictim =
+          attackerDuck && victimDuck ? Math.sign(victimDuck.yRatio - attackerDuck.yRatio) || 1 : 1;
+        const laneGapPx = Math.min(44, (waterH - padY * 2) / Math.max(2, count));
+        if (isAttacker) {
+          fightYOffset = dirToVictim * laneGapPx * 0.58 * fightPulse;
+          if (activeFight.move === 'peck' || activeFight.move === 'brawl') {
+            fightXOffset = Math.sin(fightProgress * Math.PI * 4) * 7 * scale;
+          }
+        } else if (isVictim) {
+          fightYOffset = dirToVictim * laneGapPx * 0.35 * fightPulse;
+          fightXOffset = -10 * scale * fightPulse;
+        }
+      }
+
+      const x = START_X + duck.progress * (FINISH_X - START_X) + fightXOffset;
       const baseY = waterTop + padY + duck.yRatio * (waterH - padY * 2);
       const laneDrift = isRacing
         ? Math.sin(timeSec * 2.2 + duck.driftPhase) * Math.min(8, (waterH / Math.max(4, count)) * 0.18)
@@ -453,15 +518,21 @@ export function DuckRaceTrack({
       const bob =
         Math.sin(timeSec * (isRacing ? 8.5 + speedFactor * 2 : 3.2) + duck.bobOffset) *
         (isRacing ? 3.8 : 2.2);
-      const y = baseY + laneDrift + bob;
+      const y = baseY + laneDrift + bob + fightYOffset;
 
-      // Forward pitch when surging + gentle wave roll
+      // Forward pitch when surging + fight lunge/knockback spin
+      const fightTilt = isAttacker
+        ? (activeFight?.move === 'kick' ? -0.22 : 0.24) * fightPulse
+        : isVictim
+        ? Math.sin(fightProgress * Math.PI * 5) * 0.38 * fightPulse
+        : 0;
       const pitchTilt =
         (isRacing ? Math.min(0.16, speedFactor * 0.07) : 0) +
-        Math.cos(timeSec * (isRacing ? 7.5 : 2.8) + duck.bobOffset) * 0.06;
+        Math.cos(timeSec * (isRacing ? 7.5 : 2.8) + duck.bobOffset) * 0.06 +
+        fightTilt;
 
-      const isQuacking = nowMs < duck.quackUntil;
-      const showQuackBubble = nowMs < duck.showQuackBubbleUntil;
+      const isQuacking = nowMs < duck.quackUntil || isAttacker || isVictim;
+      const showQuackBubble = nowMs < duck.showQuackBubbleUntil && !isAttacker && !isVictim;
 
       // Spawn realistic wake rings & water splash droplets while swimming
       if (isRacing) {
@@ -517,7 +588,7 @@ export function DuckRaceTrack({
       ctx.ellipse(-1, 14, 24, 7.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Animated kicking webbed feet beneath waterline
+      // Animated kicking webbed feet beneath waterline (big karate kick if attacker is kicking!)
       const kickCycle = timeSec * (isRacing ? 15 + speedFactor * 5 : 4) + duck.bobOffset;
       const foot1X = -10 + Math.sin(kickCycle) * 7;
       const foot2X = -13 + Math.sin(kickCycle + Math.PI) * 7;
@@ -526,6 +597,23 @@ export function DuckRaceTrack({
       ctx.ellipse(foot1X, 15, 6, 2.8, 0.25, 0, Math.PI * 2);
       ctx.ellipse(foot2X, 16.5, 5.5, 2.5, -0.15, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isAttacker && (activeFight?.move === 'kick' || activeFight?.move === 'brawl')) {
+        const kickThrust = Math.abs(Math.sin(fightProgress * Math.PI * 4));
+        ctx.save();
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4, 12);
+        ctx.lineTo(-18 - kickThrust * 13, 17 + kickThrust * 5);
+        ctx.stroke();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(-20 - kickThrust * 14, 18 + kickThrust * 5, 7.5, 3.8, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Feathered upturned tail
       ctx.fillStyle = duck.palette.bodyBottom;
@@ -631,15 +719,35 @@ export function DuckRaceTrack({
       ctx.fill();
       ctx.restore();
 
-      // Glossy realistic eye
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(17.5, -14.8, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(18.2, -15.5, 0.85, 0, Math.PI * 2);
-      ctx.fill();
+      // Glossy realistic eye (angry brow when attacking, dizzy X eye when hit!)
+      if (isVictim) {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(15.6, -16.6);
+        ctx.lineTo(19.4, -12.8);
+        ctx.moveTo(19.4, -16.6);
+        ctx.lineTo(15.6, -12.8);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(17.5, -14.8, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(18.2, -15.5, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        if (isAttacker) {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.9;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(14.5, -18.2);
+          ctx.lineTo(20.2, -16.4);
+          ctx.stroke();
+        }
+      }
 
       // Subtle foam waterline across the duck's chest
       ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
@@ -649,17 +757,96 @@ export function DuckRaceTrack({
       ctx.quadraticCurveTo(0, 15.5, 18, 11.5);
       ctx.stroke();
 
-      // 1st-place crown during race
+      // ===== PLUSH SANTA HAT =====
+      const pomBounce = Math.sin(timeSec * (isRacing ? 14 : 4.5) + duck.bobOffset) * (isRacing ? 1.8 : 0.7);
+      const hatGrad = ctx.createLinearGradient(2, -33, 22, -16);
+      hatGrad.addColorStop(0, '#dc2626');
+      hatGrad.addColorStop(0.45, '#ef4444');
+      hatGrad.addColorStop(1, '#991b1b');
+
+      // Drooping red velvet hat body & tail
+      ctx.fillStyle = hatGrad;
+      ctx.beginPath();
+      ctx.moveTo(6, -18.5);
+      ctx.bezierCurveTo(6.5, -28.5, 11, -33.5, 15.5, -31.5);
+      ctx.bezierCurveTo(20, -29.5, 22.5, -24, 23, -19);
+      ctx.closePath();
+      ctx.fill();
+
+      // Drooping tail curving down to the left
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(13, -31.8);
+      ctx.bezierCurveTo(6.5, -33, 1.5, -27.5, 0.5, -20.5 + pomBounce);
+      ctx.lineTo(4.8, -19.5 + pomBounce);
+      ctx.bezierCurveTo(6, -24.5, 8.5, -27.5, 11.5, -27);
+      ctx.closePath();
+      ctx.fill();
+
+      // Soft highlight crease on velvet crown
+      ctx.strokeStyle = 'rgba(254, 202, 202, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(11, -28.5);
+      ctx.quadraticCurveTo(15.5, -28.5, 18.5, -22.5);
+      ctx.stroke();
+
+      // Fluffy white pom-pom at the tip
+      const pomX = 1.5;
+      const pomY = -19.2 + pomBounce;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(pomX, pomY + 0.7, 4.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      [
+        [0, 0, 3.4],
+        [-2.0, -0.8, 2.2],
+        [2.0, -0.6, 2.1],
+        [0.3, -2.1, 2.1],
+        [-0.8, 1.6, 2.0],
+        [1.4, 1.4, 2.0]
+      ].forEach(([dx, dy, r]) => {
+        ctx.beginPath();
+        ctx.arc(pomX + dx, pomY + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Fluffy white plush fur brim across forehead
+      const brimPuffs: [number, number, number][] = [
+        [6.8, -18.3, 3.1],
+        [9.8, -19.3, 3.4],
+        [13.4, -19.8, 3.6],
+        [17.0, -19.6, 3.5],
+        [20.4, -19.0, 3.2],
+        [23.0, -18.1, 2.7]
+      ];
+      // Soft under-shadow for plush depth
+      ctx.fillStyle = '#cbd5e1';
+      brimPuffs.forEach(([px, py, pr]) => {
+        ctx.beginPath();
+        ctx.arc(px, py + 1.0, pr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // Bright white top fur puffs
+      ctx.fillStyle = '#ffffff';
+      brimPuffs.forEach(([px, py, pr]) => {
+        ctx.beginPath();
+        ctx.arc(px, py, pr * 0.94, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 1st-place crown perched above the Santa hat during race
       if (isRacing && duck.index === leaderIndex) {
         ctx.fillStyle = '#fbbf24';
         ctx.strokeStyle = '#92400e';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(8, -22);
-        ctx.lineTo(10, -30);
-        ctx.lineTo(14.5, -25);
-        ctx.lineTo(19, -30);
-        ctx.lineTo(21, -22);
+        ctx.moveTo(9, -32.5);
+        ctx.lineTo(10.5, -39.5);
+        ctx.lineTo(14.5, -35);
+        ctx.lineTo(18.5, -39.5);
+        ctx.lineTo(20, -32.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -667,8 +854,48 @@ export function DuckRaceTrack({
 
       ctx.restore();
 
-      // "QUACK!" comic bubble right in front of beak when quacking
-      if (showQuackBubble && count <= 24) {
+      // Fight action comic bubbles ("PECK!", "KICK!", "POW!", "OUCH!")
+      if (isAttacker && activeFight) {
+        const actionText =
+          activeFight.move === 'peck'
+            ? 'PECK!'
+            : activeFight.move === 'kick'
+            ? 'KICK!'
+            : 'POW! 🥊';
+        const bx = x + 32 * scale;
+        const by = y - 24 * scale;
+        ctx.save();
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(bx - 28, by - 11, 58, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(actionText, bx + 1, by - 0.5);
+        ctx.restore();
+      } else if (isVictim) {
+        const bx = x - 26 * scale;
+        const by = y - 24 * scale;
+        ctx.save();
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(bx - 24, by - 11, 50, 20, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#991b1b';
+        ctx.font = '900 10px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('OUCH!', bx + 1, by - 0.5);
+        ctx.restore();
+      } else if (showQuackBubble && count <= 24) {
         const bx = x + 30 * scale;
         const by = y - 22 * scale;
         ctx.save();
@@ -701,7 +928,7 @@ export function DuckRaceTrack({
         const pillW = textW + 14;
         const pillH = fontSize + 8;
         const pillX = Math.max(8, Math.min(CANVAS_W - pillW - 8, x - pillW / 2));
-        const pillY = y - 30 * scale - pillH;
+        const pillY = y - 41 * scale - pillH;
 
         ctx.fillStyle =
           isRacing && duck.index === leaderIndex
@@ -717,6 +944,59 @@ export function DuckRaceTrack({
         ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
       }
     });
+
+    // ===== DRAW COMIC IMPACT STARBURST DURING FIGHT =====
+    if (activeFight && fightProgress < 0.75) {
+      const burstScale = Math.sin((fightProgress / 0.75) * Math.PI);
+      const spikes = 9;
+      const outerR = (16 + burstScale * 14) * scale;
+      const innerR = outerR * 0.48;
+      ctx.save();
+      ctx.translate(activeFight.impactX, activeFight.impactY);
+      ctx.rotate(timeSec * 5);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let s = 0; s < spikes * 2; s++) {
+        const r = s % 2 === 0 ? outerR : innerR;
+        const angle = (s * Math.PI) / spikes;
+        const sx = Math.cos(angle) * r;
+        const sy = Math.sin(angle) * r;
+        if (s === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // ===== UPDATE & DRAW FLYING FEATHERS =====
+    const feathers = feathersRef.current;
+    for (let i = feathers.length - 1; i >= 0; i--) {
+      const f = feathers[i];
+      f.x += f.vx;
+      f.y += f.vy;
+      f.vx *= 0.96;
+      f.vy += 0.055; // Gentle floating flutter
+      f.rot += f.vRot;
+      f.life += 1;
+      const alpha = Math.max(0, 1 - f.life / f.maxLife);
+      if (f.life >= f.maxLife || alpha <= 0) {
+        feathers.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.fillStyle = f.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, f.size, f.size * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // ===== UPDATE & DRAW SPLASH DROPLETS =====
     const splashes = splashesRef.current;
@@ -744,6 +1024,8 @@ export function DuckRaceTrack({
     ducksRef.current = buildIdleDucks(entries);
     splashesRef.current = [];
     wakesRef.current = [];
+    feathersRef.current = [];
+    fightRef.current = null;
     setLeaders([]);
     setRacePct(0);
     setTimeLeftSec(safeDurationSec);
@@ -772,10 +1054,38 @@ export function DuckRaceTrack({
     const ducks = buildIdleDucks(entries);
     splashesRef.current = [];
     wakesRef.current = [];
+    feathersRef.current = [];
+    fightRef.current = null;
+
+    // Randomly decide (~50% chance) whether the winning duck fights/pecks/kicks the duck next to it near the finish
+    const neighbors = [safeWinnerIdx - 1, safeWinnerIdx + 1].filter(
+      (idx) => idx >= 0 && idx < ducks.length
+    );
+    const shouldFight = neighbors.length > 0 && Math.random() < 0.5;
+    const victimIdx = shouldFight
+      ? neighbors[Math.floor(Math.random() * neighbors.length)]
+      : -1;
+
+    if (shouldFight && victimIdx !== -1) {
+      const moves: FightMove[] = ['peck', 'kick', 'brawl'];
+      fightRef.current = {
+        attackerIdx: safeWinnerIdx,
+        victimIdx,
+        move: moves[Math.floor(Math.random() * moves.length)],
+        triggerT: 0.72 + Math.random() * 0.11,
+        triggered: false,
+        startMs: 0,
+        endMs: 0,
+        impactX: 0,
+        impactY: 0
+      };
+    }
 
     const otherIndices = ducks.map((d) => d.index).filter((idx) => idx !== safeWinnerIdx);
     const runnerUpIdx =
-      otherIndices.length > 0
+      shouldFight && victimIdx !== -1
+        ? victimIdx
+        : otherIndices.length > 0
         ? otherIndices[Math.floor(Math.random() * otherIndices.length)]
         : -1;
 
@@ -810,6 +1120,8 @@ export function DuckRaceTrack({
       lastFrameTime = now;
       const t = Math.min(1, elapsed / raceDurationMs);
 
+      const fight = fightRef.current;
+
       ducks.forEach((d) => {
         d.prevProgress = d.progress;
         const easedBase = t < 0.5 ? 2 * t * t * 0.5 + t * 0.5 : t;
@@ -827,6 +1139,12 @@ export function DuckRaceTrack({
           if (t === 1) prog = 1.0;
         } else {
           prog = easedBase * d.finalTarget + surge;
+          // If this duck is the fight victim, knock it back slightly after impact
+          if (fight && fight.triggered && d.index === fight.victimIdx) {
+            const sinceHit = Math.max(0, (now - fight.startMs) / 950);
+            const knockback = Math.min(1, sinceHit) * 0.045;
+            prog -= knockback;
+          }
           const cap = Math.min(d.finalTarget, 0.978);
           prog = Math.min(cap, Math.max(0, prog));
         }
@@ -835,6 +1153,62 @@ export function DuckRaceTrack({
         const instantSpeed = Math.max(0, (d.progress - d.prevProgress) / dtSec);
         d.speed = d.speed * 0.8 + instantSpeed * 0.2;
       });
+
+      // Trigger the random final-stretch fight when the winning duck nears the finish
+      if (fight && !fight.triggered && t >= fight.triggerT) {
+        fight.triggered = true;
+        fight.startMs = now;
+        fight.endMs = now + 950;
+
+        const attacker = ducks[fight.attackerIdx];
+        const victim = ducks[fight.victimIdx];
+        const waterH = CANVAS_H - BANK_TOP - BANK_BOTTOM;
+        const count = ducks.length;
+        const scale =
+          count <= 6 ? 1.18 : count <= 12 ? 0.95 : count <= 24 ? 0.74 : count <= 50 ? 0.58 : 0.45;
+        const padY = Math.max(28, 36 * scale);
+
+        if (attacker && victim) {
+          const ax = START_X + attacker.progress * (FINISH_X - START_X);
+          const vx = START_X + victim.progress * (FINISH_X - START_X);
+          const ay = BANK_TOP + padY + attacker.yRatio * (waterH - padY * 2);
+          const vy = BANK_TOP + padY + victim.yRatio * (waterH - padY * 2);
+          fight.impactX = (ax + vx) / 2 + 8 * scale;
+          fight.impactY = (ay + vy) / 2;
+
+          // Burst of flying feathers + big water splash at impact
+          for (let f = 0; f < 14; f++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = 1.6 + Math.random() * 3.4;
+            feathersRef.current.push({
+              x: fight.impactX,
+              y: fight.impactY,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd - 1.8,
+              rot: Math.random() * Math.PI * 2,
+              vRot: (Math.random() - 0.5) * 0.28,
+              color: f % 2 === 0 ? victim.palette.bodyTop : victim.palette.wing,
+              size: (4.5 + Math.random() * 3.5) * scale,
+              life: 0,
+              maxLife: 34 + Math.random() * 22
+            });
+          }
+          for (let s = 0; s < 18; s++) {
+            splashesRef.current.push({
+              x: fight.impactX,
+              y: fight.impactY + 6 * scale,
+              vx: (Math.random() - 0.5) * 5.2,
+              vy: -(2.2 + Math.random() * 3.6),
+              size: (2.4 + Math.random() * 2.8) * scale,
+              alpha: 0.92,
+              life: 0,
+              maxLife: 20 + Math.random() * 14
+            });
+          }
+        }
+
+        playDuckFight(soundEnabledRef.current, fight.move);
+      }
 
       drawScene(ducks, now, true);
 

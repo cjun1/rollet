@@ -503,6 +503,63 @@ export function playRaceStartQuackChorus(enabled: boolean, duckCount: number): v
   }
 }
 
+export function playDuckFight(enabled: boolean, move: 'peck' | 'kick' | 'brawl'): void {
+  if (!enabled) return;
+  const graph = ensureAudioGraph();
+  if (!graph) return;
+
+  const { ctx, out } = graph;
+  const now = ctx.currentTime;
+  const noise = getNoiseBuffer(ctx);
+
+  // 1. Sharp comic smack / kick impact
+  const hitCount = move === 'brawl' ? 2 : 1;
+  for (let i = 0; i < hitCount; i++) {
+    const t = now + i * 0.22;
+
+    // Punchy low thud
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(move === 'kick' ? 190 : 320, t);
+    thud.frequency.exponentialRampToValueAtTime(55, t + 0.11);
+    thudGain.gain.setValueAtTime(0.65, t);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    thud.connect(thudGain);
+    thudGain.connect(out);
+    thud.start(t);
+    thud.stop(t + 0.13);
+
+    // Crisp slap / splash burst
+    const slap = ctx.createBufferSource();
+    slap.buffer = noise;
+    const slapFilter = ctx.createBiquadFilter();
+    slapFilter.type = 'bandpass';
+    slapFilter.frequency.setValueAtTime(move === 'peck' ? 2600 : 1400, t);
+    slapFilter.Q.setValueAtTime(1.1, t);
+    const slapGain = ctx.createGain();
+    slapGain.gain.setValueAtTime(0.001, t);
+    slapGain.gain.linearRampToValueAtTime(0.45, t + 0.008);
+    slapGain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    slap.connect(slapFilter);
+    slapFilter.connect(slapGain);
+    slapGain.connect(out);
+    slap.start(t, Math.random() * 0.5, 0.16);
+  }
+
+  // 2. Angry attacker quack + surprised victim squawk!
+  scheduleRealisticQuack(ctx, out, now + 0.03, {
+    pitchScale: 0.78,
+    level: 0.48,
+    duration: 0.16
+  });
+  scheduleRealisticQuack(ctx, out, now + 0.2, {
+    pitchScale: 1.38,
+    level: 0.45,
+    duration: 0.2
+  });
+}
+
 export function playWinFanfare(enabled: boolean): void {
   if (!enabled) return;
   const graph = ensureAudioGraph();
