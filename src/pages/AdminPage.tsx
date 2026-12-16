@@ -292,19 +292,6 @@ export function AdminPage() {
 
           <button
             type="button"
-            className={`sidebar-nav-item ${activeTab === 'goods' ? 'is-active' : ''}`}
-            onClick={() => selectTab('goods')}
-          >
-            <span className="nav-label">⭐ Goods</span>
-            {(state.riggedWinnerId || state.lastWinnerId || state.winnerQueue.length > 0) && (
-              <span className="nav-badge is-accent">
-                {state.winnerQueue.length > 0 ? state.winnerQueue.length : state.riggedWinnerId ? '★' : '🏁'}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
             className={`sidebar-nav-item ${activeTab === 'history' ? 'is-active' : ''}`}
             onClick={() => selectTab('history')}
           >
@@ -387,6 +374,20 @@ export function AdminPage() {
               <p className="topbar-subtitle">{tabMeta[activeTab].subtitle}</p>
             </div>
           </div>
+
+          <button
+            type="button"
+            className={`topbar-star-btn ${activeTab === 'goods' ? 'is-active' : ''} ${
+              state.riggedWinnerId || state.lastWinnerId || state.winnerQueue.length > 0
+                ? 'has-selection'
+                : ''
+            }`}
+            onClick={() => selectTab(activeTab === 'goods' ? 'control' : 'goods')}
+            aria-label="Toggle Goods"
+            title="Goods"
+          >
+            ★
+          </button>
         </header>
 
         {statusMessage && <div className="toast-banner">{statusMessage}</div>}
