@@ -50,7 +50,7 @@ export function DuckRacePage() {
       const nextState: RouletteState = {
         ...stateRef.current,
         ...patch,
-        updatedAt: Date.now()
+        updatedAt: Math.max(Date.now(), stateRef.current.updatedAt + 1)
       };
       stateRef.current = nextState;
       setState(nextState);
@@ -169,36 +169,40 @@ export function DuckRacePage() {
 
   const applyIncomingState = useCallback(
     (incoming: RouletteState, isInitialLoad = false) => {
-      if (racingRef.current) {
-        // Still apply live audio changes from admin while ducks are racing
-        setState((prev) => {
-          if (incoming.updatedAt < prev.updatedAt && prev.updatedAt !== 0) {
-            return prev;
-          }
-          if (
-            prev.musicEnabled === incoming.musicEnabled &&
-            prev.soundEnabled === incoming.soundEnabled &&
-            prev.musicVolume === incoming.musicVolume
-          ) {
-            return prev;
-          }
-          return {
-            ...prev,
-            musicEnabled: incoming.musicEnabled,
-            soundEnabled: incoming.soundEnabled,
-            musicVolume: incoming.musicVolume,
-            updatedAt: incoming.updatedAt
-          };
-        });
+      const current = stateRef.current;
+      if (incoming.updatedAt < current.updatedAt && current.updatedAt !== 0) {
         return;
       }
 
-      setState((prev) => {
-        if (incoming.updatedAt < prev.updatedAt && prev.updatedAt !== 0) {
-          return prev;
-        }
-        return incoming;
-      });
+      if (racingRef.current) {
+        // Merge live audio & admin control updates (including lastWinnerId) without disrupting active race entries
+        const merged: RouletteState = {
+          ...current,
+          title: incoming.title,
+          riggedWinnerId:
+            incoming.riggedWinnerId && current.entries.some((e) => e.id === incoming.riggedWinnerId)
+              ? incoming.riggedWinnerId
+              : null,
+          lastWinnerId:
+            incoming.lastWinnerId && current.entries.some((e) => e.id === incoming.lastWinnerId)
+              ? incoming.lastWinnerId
+              : null,
+          winnerQueue: incoming.winnerQueue.filter((id) => current.entries.some((e) => e.id === id)),
+          removeWinnerAfterSpin: incoming.removeWinnerAfterSpin,
+          resetRigAfterSpin: incoming.resetRigAfterSpin,
+          raceDurationSec: incoming.raceDurationSec,
+          musicEnabled: incoming.musicEnabled,
+          soundEnabled: incoming.soundEnabled,
+          musicVolume: incoming.musicVolume,
+          updatedAt: incoming.updatedAt
+        };
+        stateRef.current = merged;
+        setState(merged);
+        return;
+      }
+
+      stateRef.current = incoming;
+      setState(incoming);
 
       if (isInitialLoad) {
         lastRaceReqRef.current = Math.max(lastRaceReqRef.current, incoming.spinRequestId);
@@ -316,12 +320,18 @@ export function DuckRacePage() {
           },
           ...current.history
         ].slice(0, 100),
-        updatedAt: Date.now()
+        updatedAt: Math.max(Date.now(), current.updatedAt + 1)
       };
 
       pendingOutcomeRef.current = null;
+      stateRef.current = nextState;
       setState(nextState);
-      void pushState(room, nextState);
+      void pushState(room, nextState).then((res) => {
+        if (res.state && res.state.updatedAt >= stateRef.current.updatedAt) {
+          stateRef.current = res.state;
+          setState(res.state);
+        }
+      });
     },
     [room]
   );

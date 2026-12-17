@@ -219,6 +219,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ ok: false, error: validated.error });
     }
 
+    // Stamp monotonic server-side updatedAt so skewed client clocks never drop updates
+    const { state: prevState } = await readState(room);
+    const prevUpdatedAt = typeof prevState?.updatedAt === 'number' ? prevState.updatedAt : 0;
+    validated.state.updatedAt = Math.max(Date.now(), prevUpdatedAt + 1);
+
     const storage = await writeState(room, validated.state);
     return res.status(200).json({ ok: true, room, storage, state: validated.state });
   }

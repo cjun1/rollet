@@ -41,13 +41,17 @@ export function AdminPage() {
     async (updater: (prev: RouletteState) => RouletteState, message?: string) => {
       const nextSnapshot: RouletteState = {
         ...updater(stateRef.current),
-        updatedAt: Date.now()
+        updatedAt: Math.max(Date.now(), stateRef.current.updatedAt + 1)
       };
       stateRef.current = nextSnapshot;
       setState(nextSnapshot);
 
       const result = await pushState(room, nextSnapshot);
       setStorageKind(result.storage);
+      if (result.state && result.state.updatedAt >= stateRef.current.updatedAt) {
+        stateRef.current = result.state;
+        setState(result.state);
+      }
       if (message) {
         flashStatus(message);
       }
@@ -167,7 +171,8 @@ export function AdminPage() {
       (prev) => ({
         ...prev,
         lastWinnerId: id,
-        riggedWinnerId: id && prev.riggedWinnerId === id ? null : prev.riggedWinnerId
+        riggedWinnerId: id && prev.riggedWinnerId === id ? null : prev.riggedWinnerId,
+        winnerQueue: id ? prev.winnerQueue.filter((qId) => qId !== id) : prev.winnerQueue
       }),
       entry ? `Last duck winner set to: ${entry.name}` : 'Cleared Last Duck Winner'
     );
@@ -176,7 +181,11 @@ export function AdminPage() {
   const handleAddToQueue = (id: string) => {
     const entry = state.entries.find((e) => e.id === id);
     void commitState(
-      (prev) => ({ ...prev, winnerQueue: [...prev.winnerQueue, id] }),
+      (prev) => ({
+        ...prev,
+        winnerQueue: [...prev.winnerQueue, id],
+        lastWinnerId: prev.lastWinnerId === id ? null : prev.lastWinnerId
+      }),
       entry ? `Queued "${entry.name}"` : undefined
     );
   };

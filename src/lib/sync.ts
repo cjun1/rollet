@@ -88,7 +88,7 @@ export async function fetchRemoteState(
 export async function pushState(
   room: string,
   state: RouletteState
-): Promise<{ storage: SyncStorageKind; synced: boolean }> {
+): Promise<{ storage: SyncStorageKind; synced: boolean; state?: RouletteState }> {
   const stamped: RouletteState = {
     ...state,
     updatedAt: state.updatedAt || Date.now()
@@ -105,10 +105,19 @@ export async function pushState(
     if (!resp.ok) {
       return { storage: 'local', synced: false };
     }
-    const data = (await resp.json()) as { ok?: boolean; storage?: SyncStorageKind };
+    const data = (await resp.json()) as {
+      ok?: boolean;
+      storage?: SyncStorageKind;
+      state?: RouletteState;
+    };
+    const serverState = data?.state ? { ...DEFAULT_STATE, ...data.state } : undefined;
+    if (serverState) {
+      writeLocalState(room, serverState);
+    }
     return {
       storage: data?.storage || 'memory',
-      synced: Boolean(data?.ok)
+      synced: Boolean(data?.ok),
+      state: serverState
     };
   } catch {
     return { storage: 'local', synced: false };
